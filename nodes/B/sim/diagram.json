@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "author": "미융소융 B",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-pi-pico",
+      "id": "pico",
+      "top": -4.85,
+      "left": 3.8,
+      "rotate": 180,
+      "attrs": { "env": "micropython-20260406-v1.28.0" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": -13,
+      "left": 278.4,
+      "attrs": { "color": "green", "xray": "1" }
+    },
+    { "type": "wokwi-led", "id": "led1", "top": 82.8, "left": 330.2, "attrs": { "color": "red" } },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 176.75,
+      "left": 508.8,
+      "attrs": { "value": "330" }
+    },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": 200, "left": 250, "attrs": {} }
+  ],
+  "connections": [
+    [ "pico:GP14", "btn1:1.l", "green", [] ],
+    [ "pico:GND.4", "btn1:2.l", "black", [] ],
+    [ "pico:GP15", "r1:1", "orange", [] ],
+    [ "r1:2", "led1:A", "orange", [] ],
+    [ "led1:C", "pico:GND.4", "black", [] ],
+    [ "pot1:SIG", "pico:GP26", "blue", [] ],
+    [ "pot1:VCC", "pico:3V3", "red", [] ],
+    [ "pot1:GND", "pico:GND.4", "black", [] ]
+  ],
+  "dependencies": {}
+}
