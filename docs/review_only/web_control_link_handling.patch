@@ -1,0 +1,60 @@
+--- a/web/control.js
++++ b/web/control.js
+@@ -102,9 +102,29 @@
+ 
+   link.onLine = function (line) {
+     let msg; try { msg = JSON.parse(line); } catch { log('보드 → 웹: ' + line + '  (JSON 아님, 무시)', 'note'); return; }
++    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
++      log('  메시지 객체가 아니므로 무시', 'note'); return;
++    }
+     if (!PHYSICAL.has(msg.node)) { log('  모르는 구역 ' + msg.node + ', 무시', 'note'); return; }
+     const z = zones[msg.node];
+-    z.lastHeard = Date.now();
++
++    if (msg.type === 'link') {
++      // A의 주기 link는 노드의 새 state가 아니다. online만으로 조작을 풀지 않는다.
++      if (msg.status === 'offline') {
++        if (z.online || z.pending) log('  ' + msg.node + ' 연결 확인 불가', 'warn');
++        z.online = false;
++        z.pending = false; z.pendingSeq = null; z.target = null;
++        renderAll();
++      }
++      return;
++    }
++    if (msg.type === 'hello') {
++      // 노드 재부팅: 이전 pending을 버리고 새 state부터 다시 맞춘다.
++      z.online = false;
++      z.pending = false; z.pendingSeq = null; z.target = null;
++      renderAll();
++      return;
++    }
+ 
+     if (msg.type === 'input' && msg.event === 'step') {
+       log('보드 → 웹: ' + line, 'to-web');
+@@ -115,6 +135,14 @@
+       const v = msg.value;
+       if (Number.isInteger(v) && v >= 0 && v <= 100) setLevel(msg.node, v);   // 밝기는 여전히 웹이 정해 set으로 보냄
+     } else if (msg.type === 'state') {
++      const validLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
++      const validSeq = msg.seq === null || (Number.isInteger(msg.seq) && msg.seq >= 0);
++      if (!validLevel(msg.level) || !validLevel(msg.target) || !validSeq ||
++          !['fading', 'done'].includes(msg.phase) ||
++          (msg.phase === 'done' && msg.level !== msg.target)) {
++        log('  ' + msg.node + ' 잘못된 state 형식, 무시', 'note'); return;
++      }
++      z.lastHeard = Date.now();   // 정상 state만 3초 생존 판정을 갱신한다.
+       if (line !== lastLogged[msg.node]) { log('보드 → 웹: ' + line, 'to-web'); lastLogged[msg.node] = line; }
+       if (!z.online) log('  ' + msg.node + ' 연결됨 → 보드가 보고한 ' + msg.level + '부터 화면에 맞춤', 'note');
+       z.online = true;
+@@ -130,9 +158,9 @@
+   setInterval(() => {
+     for (const id of PHYSICAL) {
+       const z = zones[id];
+-      if (z.online && Date.now() - z.lastHeard > TIMEOUT_MS) {
++      if (z.online && Date.now() - z.lastHeard >= TIMEOUT_MS) {
+         z.online = false;
+-        z.pending = false;            // 끊긴 동안의 명령은 다시 보내지 않는다
++        z.pending = false; z.pendingSeq = null; z.target = null; // 지난 명령은 재생하지 않는다
+         log('  ' + id + ' 3초 동안 소식 없음 → 확인 불가', 'warn');
+         renderAll();
+       }
