@@ -2,6 +2,8 @@
 
 3D 웹에서 건물 조명을 관제하고, 재즈바(B 보드)·옥상 정원(C 보드)의 실물 LED와 연동하는 프로젝트.
 
+**바로 보기 (설치 없이, 모의 모드):** https://sw0410.github.io/smart-building/web/?mock=1
+
 ```
 웹(3D 관제) ⇄ USB ⇄ A 보드(중앙) ⇄ UART0 ⇄ B 보드 · JAZZ (재즈바)
                                 ⇄ UART1 ⇄ C 보드 · GARDEN (옥상 정원)
@@ -122,4 +124,4 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 2. 자기 폴더의 파일을 끌어다 놓기 (폴더째 끌어도 경로가 유지된다)
 3. 아래 칸에 무엇을 바꿨는지 한 줄 쓰고 **Commit changes**
 
-리포 **Settings → Pages**에서 `main` 브랜치를 켜면 `https://<계정>.github.io/<리포>/web/?mock=1` 주소로 팀원이 바로 볼 수 있다.
+GitHub Pages가 켜져 있어서 `main`에 올리면 1~2분 뒤 https://sw0410.github.io/smart-building/web/?mock=1 에 자동 반영된다. 실제 보드 연결도 이 주소(https)에서 동작한다.
