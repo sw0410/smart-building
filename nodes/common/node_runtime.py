@@ -107,6 +107,18 @@ def main_loop():
                 "event": "step"
             })
 
+        # 가변저항 입력 감지 (DIAL_PIN이 없으면 항상 None)
+        dial_value = io_devices.read_dial_event()
+
+        if dial_value is not None:
+
+            transport.send_message({
+                "type": "input",
+                "node": config.NODE_ID,
+                "event": "dial",
+                "value": dial_value
+            })
+
         # 상태 보고 주기 결정
         now = time.ticks_ms()
 

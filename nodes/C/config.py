@@ -26,3 +26,7 @@ DEBOUNCE_MS = 50
 # 상태 보고 주기
 STATE_INTERVAL_MS = 1000
 ACTIVE_STATE_INTERVAL_MS = 100
+
+# 가변저항(B10K) 가운데 다리 ADC 핀. 정원에 가변저항을 달면 26으로 바꾼다 (물리 31번).
+# None이면 가변저항 기능을 끈다 (안 단 상태로 켜면 떠 있는 핀 잡음이 밝기를 바꿀 수 있음)
+DIAL_PIN = None

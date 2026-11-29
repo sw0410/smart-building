@@ -7,6 +7,9 @@ import config
 # 수신 데이터 임시 저장 공간
 rx_buffer = ""
 
+# 줄바꿈 없이 이보다 길어지면 버린다 (잡음이 쌓여 메모리가 차지 않게)
+MAX_LINE = 512
+
 uart = None
 poll = None
 
@@ -53,7 +56,14 @@ def read_lines():
             data = uart.read()
 
             if data:
-                rx_buffer += data.decode("utf-8")
+                # 배선 잡음 등으로 깨진 바이트가 오면 그 덩어리만 버리고 계속 동작
+                try:
+                    rx_buffer += data.decode("utf-8")
+                except UnicodeError:
+                    rx_buffer = ""
+
+    if len(rx_buffer) > MAX_LINE and "\n" not in rx_buffer:
+        rx_buffer = ""
 
     # 줄바꿈을 기준으로 메시지 분리
     while "\n" in rx_buffer:
