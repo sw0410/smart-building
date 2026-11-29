@@ -99,6 +99,9 @@ while True:
             step = min(2, abs(target - level))
             level += step if target > level else -step
             set_led(level)
+            if level == target:
+                report_t = now
+                send_state()              # 도착하면 바로 done 보고 (1초 기다리지 않음)
 
     # 5) 상태 보고: 변하는 중 0.1초, 가만히 있을 때 1초
     if time.ticks_diff(now, report_t) >= (100 if level != target else 1000):

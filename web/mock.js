@@ -33,6 +33,7 @@ export function createMockLink(container) {
     const b = {
       id, level: 0, target: 0, lastSeq: null, connected: true, delay: 80,
       knob: 0, lastSentKnob: 0, lastSentAt: 0, lastTurnAt: 0,
+      heardByA: performance.now(),   // A가 이 보드에서 마지막으로 무언가 받은 시각
       receive(line) {
         let msg; try { msg = JSON.parse(line); } catch { return; }
         if (msg.type !== 'set' || msg.node !== id) return;      // 자기 ID가 아니면 무시
@@ -46,6 +47,7 @@ export function createMockLink(container) {
         const step = 2;
         this.level += Math.sign(this.target - this.level) * Math.min(step, Math.abs(this.target - this.level));
         q('.lv').textContent = this.level; q('.led').style.opacity = 0.08 + 0.92 * this.level / 100;
+        if (this.level === this.target) this.sendState();     // 도착하면 바로 done 보고 (1초 기다리지 않음)
       },
       sendState() {
         const phase = this.level === this.target ? 'done' : 'fading';
@@ -71,6 +73,7 @@ export function createMockLink(container) {
       },
       print(obj) {
         if (!this.connected) return;
+        this.heardByA = performance.now();
         const line = JSON.stringify(obj);
         setTimeout(() => link.onLine?.(line), 80);
       },
@@ -99,13 +102,19 @@ export function createMockLink(container) {
     });
     q('.slow').addEventListener('change', () => { b.delay = q('.slow').checked ? 1000 : 80; });
     // 상태 보고: 변하는 중엔 0.1초, 가만히 있을 땐 1초마다
-    let lastReport = 0;
+    let lastReport = 0, lastLink = 0;
     setInterval(() => {
       const now = performance.now();
       b.tick();
       b.pollKnob(now);
       const busy = b.level !== b.target;
       if (now - lastReport >= (busy ? 100 : 1000)) { lastReport = now; b.sendState(); }
+      // A 흉내: 1초마다 구역 연결 상태(link)를 웹에 알림. 보드 선이 빠져도 A→웹 USB는 살아 있어서 이건 계속 온다.
+      if (now - lastLink >= 1000) {
+        lastLink = now;
+        const status = now - b.heardByA < 3000 ? 'online' : 'offline';
+        setTimeout(() => link.onLine?.(JSON.stringify({ type: 'link', node: id, status, source: 'UART' })), 80);
+      }
     }, 20);
     return b;
   }

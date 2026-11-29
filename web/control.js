@@ -10,8 +10,12 @@ export function startControl({ link, view }) {
   const zones = {};
   for (const s of SPACES) {
     zones[s.id] = { level: START[s.id] ?? 0, online: !s.physical, lastHeard: 0,
-                    pending: false, pendingSeq: null, target: null };
+                    pending: false, pendingSeq: null, target: null,
+                    boardTarget: null, phase: null };   // 보드가 보고한 목표와 단계 (state의 target, phase)
   }
+  // 적용 중인가: 웹이 보낸 명령을 기다리는 중이거나, 보드가 아직 페이드 중이라고 보고함
+  const busy = (z) => z.pending || (z.online && z.phase === 'fading');
+  const goalOf = (z) => (z.pending ? z.target : z.boardTarget ?? z.level);
 
   // ───────── 선택 ─────────
   let selected = 'JAZZ';
@@ -35,12 +39,12 @@ export function startControl({ link, view }) {
   function renderZone(s) {
     const z = zones[s.id];
     const sel = s.id === selected;
-    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: z.pending });
+    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z) });
     const chip = $('chip-' + s.id);
     chip.classList.toggle('sel', sel);
     const dot = chip.querySelector('.dot');
     dot.style.background = !z.online ? '#a55' : `rgba(255,200,96,${0.15 + 0.85 * z.level / 100})`;
-    dot.classList.toggle('pend', z.pending);
+    dot.classList.toggle('pend', busy(z));
   }
   function renderInfo() {
     const s = byId(selected), z = zones[selected];
@@ -48,7 +52,7 @@ export function startControl({ link, view }) {
     let st;
     if (!s.physical) st = '<span class="tag virt">웹이 관리</span>';
     else if (!z.online) st = '<span class="tag unknown">확인 불가</span>';
-    else if (z.pending) st = `<span class="tag pend">적용 중 → 목표 ${z.target}</span>`;
+    else if (busy(z)) st = `<span class="tag pend">적용 중 → 목표 ${goalOf(z)}</span>`;
     else st = '<span class="tag ok">적용 완료</span>';
     const lv = s.physical && !z.online ? (z.lastHeard ? z.level + ' (마지막 확인값)' : '—') : z.level;
     $('info').innerHTML = `<b>${s.name}</b> · ${where} · ${s.physical ? '실물 연동' : '가상 구역'} ${st}<br>확인된 밝기: ${lv}`;
@@ -59,7 +63,7 @@ export function startControl({ link, view }) {
     $('rng').disabled = locked;
     document.querySelectorAll('#ctl button[data-lv]').forEach(b => b.disabled = locked);
     if (!editing) {
-      const v = z.pending ? z.target : z.level;
+      const v = busy(z) ? goalOf(z) : z.level;
       $('rng').value = v; $('rngVal').textContent = v;
     }
     if (sc !== 'zone') {
@@ -82,6 +86,7 @@ export function startControl({ link, view }) {
   const STEPS = [0, 25, 50, 75, 100];
   const TIMEOUT_MS = 3000;
   const PHYSICAL = new Set(SPACES.filter(s => s.physical).map(s => s.id));
+  let aSource = null;   // A가 link로 알려 준 노드 종류 ('UART' = 실물, 'MOCK' = A 안의 모의 노드)
   let seq = 0, lastLogged = {};   // 구역별 마지막으로 기록한 state 줄
 
   // 모든 밝기 변경은 이 함수 하나를 거친다 (조작판·버튼 공통)
@@ -102,23 +107,57 @@ export function startControl({ link, view }) {
 
   link.onLine = function (line) {
     let msg; try { msg = JSON.parse(line); } catch { log('보드 → 웹: ' + line + '  (JSON 아님, 무시)', 'note'); return; }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+      log('  메시지 객체가 아니므로 무시', 'note'); return;
+    }
     if (!PHYSICAL.has(msg.node)) { log('  모르는 구역 ' + msg.node + ', 무시', 'note'); return; }
     const z = zones[msg.node];
-    z.lastHeard = Date.now();
+
+    if (msg.type === 'link') {
+      // A의 주기 link는 노드의 새 state가 아니다. online만으로 조작을 풀지 않는다.
+      if (msg.source && msg.source !== aSource) {             // A가 실물 대신 모의 노드를 쓰는지 화면에 표시
+        aSource = msg.source;
+        $('aSource').hidden = aSource !== 'MOCK';
+        if (aSource === 'MOCK') log('  A가 MOCK 모드: 실물 B/C가 아니라 A 안의 모의 노드와 연결됨', 'warn');
+      }
+      if (msg.status === 'offline') {
+        if (z.online || z.pending) log('  ' + msg.node + ' 연결 확인 불가', 'warn');
+        z.online = false;
+        z.pending = false; z.pendingSeq = null; z.target = null;
+        renderAll();
+      }
+      return;
+    }
+    if (msg.type === 'hello') {
+      // 노드 재부팅: 이전 pending을 버리고 새 state부터 다시 맞춘다.
+      z.online = false;
+      z.pending = false; z.pendingSeq = null; z.target = null;
+      renderAll();
+      return;
+    }
 
     if (msg.type === 'input' && msg.event === 'step') {
       log('보드 → 웹: ' + line, 'to-web');
-      const from = z.pending ? z.target : z.level;
+      const from = goalOf(z);                                        // 지금 출력이 아니라 목표 기준 (페이드 중이어도)
       setLevel(msg.node, STEPS.find(v => v > from) ?? 0);          // 지금보다 한 단계 위 (100이면 0)
     } else if (msg.type === 'input' && msg.event === 'dial') {
       log('보드 → 웹: ' + line, 'to-web');
       const v = msg.value;
       if (Number.isInteger(v) && v >= 0 && v <= 100) setLevel(msg.node, v);   // 밝기는 여전히 웹이 정해 set으로 보냄
     } else if (msg.type === 'state') {
+      const validLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
+      const validSeq = msg.seq === null || (Number.isInteger(msg.seq) && msg.seq >= 0);
+      if (!validLevel(msg.level) || !validLevel(msg.target) || !validSeq ||
+          !['fading', 'done'].includes(msg.phase) ||
+          (msg.phase === 'done' && msg.level !== msg.target)) {
+        log('  ' + msg.node + ' 잘못된 state 형식, 무시', 'note'); return;
+      }
+      z.lastHeard = Date.now();   // 정상 state만 3초 생존 판정을 갱신한다.
       if (line !== lastLogged[msg.node]) { log('보드 → 웹: ' + line, 'to-web'); lastLogged[msg.node] = line; }
       if (!z.online) log('  ' + msg.node + ' 연결됨 → 보드가 보고한 ' + msg.level + '부터 화면에 맞춤', 'note');
       z.online = true;
       z.level = msg.level;
+      z.boardTarget = msg.target; z.phase = msg.phase;
       if (z.pending && msg.seq === z.pendingSeq && msg.phase === 'done') {   // 페이드가 끝나야 완료
         z.pending = false;
         log(`  ${msg.node} seq ${msg.seq} 적용 완료`, 'note');
@@ -130,9 +169,9 @@ export function startControl({ link, view }) {
   setInterval(() => {
     for (const id of PHYSICAL) {
       const z = zones[id];
-      if (z.online && Date.now() - z.lastHeard > TIMEOUT_MS) {
+      if (z.online && Date.now() - z.lastHeard >= TIMEOUT_MS) {
         z.online = false;
-        z.pending = false;            // 끊긴 동안의 명령은 다시 보내지 않는다
+        z.pending = false; z.pendingSeq = null; z.target = null; // 지난 명령은 재생하지 않는다
         log('  ' + id + ' 3초 동안 소식 없음 → 확인 불가', 'warn');
         renderAll();
       }
