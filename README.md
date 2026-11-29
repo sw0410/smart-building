@@ -61,6 +61,7 @@ VS Code를 쓰면: **Live Server** 확장 설치 → `web/index.html` 열기 →
 | `nodes/C/` | 인혜 | C 보드 설정 |
 | `gateway/` | 주현 | A 보드 중앙 통신 |
 | `tools/` | 주현 | PC 시험 도구 |
+| `rehearsal/` | 승우 | 보드 없이 전체 리허설 (A·B·C 진짜 코드 + 가짜 하드웨어) |
 | `shared/protocol.md` | 셋 다 | 메시지 형식. **바꿀 때는 셋 다에게 알리기** |
 
 ## 웹 실행
@@ -77,6 +78,7 @@ Chrome 또는 Edge에서:
 - **모의 모드** (보드 없이): http://localhost:8000/?mock=1
   화면에 "모의 장치"가 뜨고 오른쪽에 가상 보드(JAZZ, GARDEN)가 나온다.
   스페이스 = 재즈바 버튼, G = 정원 버튼, 동그란 손잡이 = 가변저항, "선 뽑기" = 연결 끊김 시험.
+- **리허설** (보드 없이 세 사람 코드를 함께): `python rehearsal/run.py` → http://localhost:8000/?rehearsal  ([rehearsal/README.md](rehearsal/README.md))
 - **실제 모드** (A 보드 연결): http://localhost:8000/
   위쪽 "A 보드 연결" 버튼 → A 보드 포트 선택.
 
@@ -95,9 +97,10 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 | `control.js` | 구역 상태, 조작판, 메시지 처리 (규칙은 `shared/protocol.md`) |
 | `serial.js` | 실제 연결 (Web Serial, 줄 단위로 모으기) |
 | `mock.js` | 가상 보드 (펌웨어 동작 흉내) |
+| `rehearsal.js` | 리허설 허브 연결 + 가짜 하드웨어 패널 |
 | `log.js` | 아래 기록창 |
 
-`serial.js`와 `mock.js`는 똑같은 모양(`send(line)`, `onLine`)이라 `control.js`는 둘을 구분하지 않는다.
+`serial.js`, `mock.js`, `rehearsal.js`는 똑같은 모양(`send(line)`, `onLine`)이라 `control.js`는 셋을 구분하지 않는다.
 
 ## 시연 체크리스트
 

@@ -1,16 +1,33 @@
-// 시작점: 주소에 ?mock=1 이 있으면 가상 보드, 없으면 실제 A 보드(Web Serial)에 연결한다.
+// 시작점: 주소에 따라 연결 방식을 고른다.
+//   ?mock=1     가상 보드 (브라우저 안에서 펌웨어 흉내)
+//   ?rehearsal  리허설 (rehearsal/run.py: PC에서 진짜 A·B·C 코드)
+//   (없음)      실제 A 보드 (Web Serial)
 import { createScene } from './scene.js';
 import { startControl } from './control.js';
 import { createMockLink } from './mock.js';
 import { createSerialLink } from './serial.js';
+import { createRehearsalLink } from './rehearsal.js';
 
 const $ = (id) => document.getElementById(id);
-const isMock = new URLSearchParams(location.search).has('mock');
+const params = new URLSearchParams(location.search);
+const isMock = params.has('mock');
+const isRehearsal = params.has('rehearsal');
 
 const view = createScene($('view'));
 let link;
 
-if (isMock) {
+if (isRehearsal) {
+  link = createRehearsalLink($('boards'), params.get('rehearsal') || 'ws://localhost:8770');
+  $('mode').textContent = '리허설';
+  $('mode').className = 'tag pend';
+  $('connect').hidden = true;
+  link.onStatus = (st) => {
+    $('linkState').textContent = st === 'connected'
+      ? 'PC 안의 실제 A·B·C 코드와 연결됨 (하드웨어만 가짜)'
+      : '리허설 허브 미연결: python rehearsal/run.py 를 켜 주세요';
+  };
+  link.onStatus('disconnected');
+} else if (isMock) {
   link = createMockLink($('boards'));
   $('mode').textContent = '모의 장치';
   $('mode').className = 'tag pend';
