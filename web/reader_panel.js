@@ -4,7 +4,6 @@ import { TAGS, byId } from './spaces.js';
 
 const KIT_TAGS = [
   { name: '열쇠고리', uid: 'A1B2C3D4', key: 'KeyT', keyName: 'T' },
-  { name: '흰 카드', uid: '0E0F1011', key: 'KeyY', keyName: 'Y' },
 ];
 
 export function makeReaderPanel(container, boardId, tap) {
