@@ -1,7 +1,7 @@
 // 관제 로직: 구역 상태, 조작판, 보드 메시지 처리.
 // 규칙(shared/protocol.md): 밝기는 웹이 정해 set으로 보낸다 / 실물은 state(phase=done)를 받아야 완료 /
 // 3초 무수신이면 확인 불가 / 다시 연결되면 보드 값부터 맞추고 지난 명령은 재생하지 않는다.
-import { SPACES, START, byId, TAGS, UNLOCK_MS } from './spaces.js';
+import { SPACES, START, byId, TAGS, UNLOCK_MS, ONLY_REGISTERED_TAGS } from './spaces.js';
 import { log } from './log.js';
 
 export function startControl({ link, view, audio }) {
@@ -60,8 +60,8 @@ export function startControl({ link, view, audio }) {
     const lv = s.physical && !z.online ? (z.lastHeard ? z.level + ' (마지막 확인값)' : '—') : z.level;
     let lockTag = '';
     if (s.lock) lockTag = z.locked
-      ? ' <span class="tag unknown">잠김 · 태그를 찍어야 버튼·가변저항 동작</span>'
-      : ` <span class="tag ok">열림 · ${Math.max(0, Math.ceil((z.unlockUntil - Date.now()) / 1000))}초</span>`;
+      ? ' <span class="tag unknown">문 잠김 · 이 구역을 고른 채 태그를 찍으면 열려요</span>'
+      : ` <span class="tag ok">문 열림 · ${Math.max(0, Math.ceil((z.unlockUntil - Date.now()) / 1000))}초</span>`;
     $('info').innerHTML = `<b>${s.name}</b> · ${where} · ${s.physical ? '실물 연동' : '가상 구역'} ${st}${lockTag}<br>확인된 밝기: ${lv}`;
 
     const sc = scope();
@@ -146,14 +146,17 @@ export function startControl({ link, view, audio }) {
     if (msg.type === 'input' && msg.event === 'tag') {
       log('보드 → 웹: ' + line, 'to-web');
       const uid = typeof msg.uid === 'string' ? msg.uid.toUpperCase() : '';
-      if (!/^[0-9A-F]{8,20}$/.test(uid) || !byId(msg.node).lock) { log('  태그 무시 (형식이 다르거나 잠금 없는 구역)', 'note'); return; }
-      if (TAGS.length && !TAGS.includes(uid)) { log(`  등록되지 않은 태그 ${uid}`, 'warn'); return; }
-      if (z.locked) {
-        z.locked = false; z.unlockUntil = Date.now() + UNLOCK_MS;
-        log(`  태그 ${uid} → ${byId(msg.node).name} 열림 (${UNLOCK_MS / 1000}초)`, 'note');
+      if (!/^[0-9A-F]{8,20}$/.test(uid)) { log('  태그 번호 형식이 달라 무시', 'note'); return; }
+      if (ONLY_REGISTERED_TAGS && !(uid in TAGS)) { log(`  등록되지 않은 태그 ${uid}`, 'warn'); return; }
+      const target = TAGS[uid] ?? selected;                            // 등록된 태그는 자기 문, 아니면 선택한 구역
+      const ts = byId(target), tz = zones[target];
+      if (!ts?.lock) { log(`  태그 ${uid}: ${ts?.name ?? target}에는 문이 없어요. 재즈바나 옥상 정원을 고르고 찍어 주세요`, 'warn'); return; }
+      if (tz.locked) {
+        tz.locked = false; tz.unlockUntil = Date.now() + UNLOCK_MS;
+        log(`  태그 ${uid} → ${ts.name} 문 열림 (${UNLOCK_MS / 1000}초)`, 'note');
       } else {
-        z.locked = true;
-        log(`  태그 ${uid} → ${byId(msg.node).name} 잠금`, 'note');
+        tz.locked = true;
+        log(`  태그 ${uid} → ${ts.name} 문 잠금`, 'note');
       }
       renderAll();
       return;
@@ -163,7 +166,7 @@ export function startControl({ link, view, audio }) {
       if (Date.now() - (z.lockWarnAt ?? 0) > 2000) {                    // 가변저항은 자주 오니 2초에 한 번만 알림
         z.lockWarnAt = Date.now();
         log('보드 → 웹: ' + line, 'to-web');
-        log(`  ${byId(msg.node).name} 잠김: 태그를 먼저 찍어 주세요 (입력 무시)`, 'warn');
+        log(`  ${byId(msg.node).name} 문 잠김: 화면에서 고르고 태그를 먼저 찍어 주세요 (입력 무시)`, 'warn');
       }
       return;
     }
@@ -202,7 +205,7 @@ export function startControl({ link, view, audio }) {
     for (const s of SPACES) {                                        // 열린 시간이 끝나면 다시 잠금
       const z = zones[s.id];
       if (s.lock && !z.locked) {
-        if (Date.now() >= z.unlockUntil) { z.locked = true; log(`  ${s.name} 열린 시간 끝 → 잠금`, 'note'); renderAll(); }
+        if (Date.now() >= z.unlockUntil) { z.locked = true; log(`  ${s.name} 열린 시간 끝 → 문 닫힘`, 'note'); renderAll(); }
         else if (selected === s.id) renderInfo();                     // 남은 초 갱신
       }
     }

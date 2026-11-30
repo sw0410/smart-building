@@ -147,12 +147,32 @@ export function createScene(container) {
   }
   const backZ = -BD / 2 + WT - 0.08, leftX = -BW / 2 + WT - 0.08;
 
+  // 문: 경첩(hinge) 그룹을 돌려 여닫는다. setLock()이 열림/잠김에 따라 목표 각도를 바꾼다.
+  const doors = {};   // id → { hinge, openAngle, target }
+  const doorwayGlow = {};   // id → 문 뒤 통로 재질 (열릴수록 밝아짐)
+  function addDoor(id, hinge, openAngle) {
+    doors[id] = { hinge, openAngle, target: 0 };
+  }
+
   // ── 1F 재즈바 ──
   {
     const { g, glow } = buildFloor(byId('JAZZ'), 0x5a3a22, 0x5a2630,
-      [[-0.6, backZ, 0, 1.3, 0.8, 1.35], [leftX, 0.9, Math.PI / 2, 1.3, 0.8, 1.35]]);
+      [[-0.6, backZ, 0, 1.3, 0.8, 1.35], [leftX, -0.05, Math.PI / 2, 1.2, 0.8, 1.35]]);
+    {                                                                   // 출입문 (왼쪽 벽 앞쪽, 진한 나무)
+      const dz = 1.45, dw = 0.8, dh = 1.55;
+      const doorway = bx(0.02, dh, dw, 0, leftX + 0.012, dh / 2, dz, g,
+         mat(0x2a1a0e, { emissive: 0xffb060, emissiveIntensity: 0 }));     // 문 뒤 통로: 열리면 따뜻한 빛
+      doorwayGlow.JAZZ = doorway.material;
+      bx(0.07, 0.1, dw + 0.2, 0xc8a27a, leftX + 0.03, dh + 0.05, dz, g);    // 문틀 (밝은 나무)
+      for (const e of [-1, 1]) bx(0.07, dh, 0.1, 0xc8a27a, leftX + 0.03, dh / 2, dz + e * (dw / 2 + 0.05), g);
+      const hinge = new THREE.Group(); hinge.position.set(leftX + 0.04, 0, dz + dw / 2); g.add(hinge);
+      bx(0.05, dh - 0.02, dw - 0.02, 0x9a6a3e, 0.0, dh / 2, -dw / 2, hinge);                    // 문 (나무색)
+      for (const y of [0.45, 1.1]) bx(0.02, 0.4, dw - 0.24, 0x7a5030, 0.03, y, -dw / 2, hinge);   // 문 판넬 무늬
+      sph(0.035, 0xd8b45a, 0.06, 0.8, -dw + 0.1, hinge, mat(0xd8b45a, { metalness: 0.6, roughness: 0.3 }));
+      addDoor('JAZZ', hinge, -1.45);                                    // 방 안쪽으로 열림
+    }
     const neon = sign('JAZZ', { w: 1.1, h: 0.4, fg: '#ff6fa8', font: 'bold 150px sans-serif', glowPx: 26 });
-    neon.position.set(leftX + 0.02, 1.45, -1.2); neon.rotation.y = Math.PI / 2; g.add(neon);
+    neon.position.set(leftX + 0.02, 1.45, -1.35); neon.rotation.y = Math.PI / 2; g.add(neon);
     bx(2.4, 0.01, 1.7, C.wine, 0.5, 0.005, 0.8, g);
     bx(2.3, 0.16, 1.5, C.darkWood, -1.85, 0.08, -1.2, g);
     const st = 0.16;
@@ -232,13 +252,25 @@ export function createScene(container) {
     for (let i = 0; i < 6; i++) bx(0.5, 0.03, 0.35, 0xb8b0a0, i % 2 ? 0.08 : -0.08, 0.075, 1.75 - i * 0.58, g);
 
     const hw = BW / 2 - 0.05, hd = BD / 2 - 0.05;
-    for (const [len, x, z, rot] of [[BW, 0, hd, 0], [BW, 0, -hd, 0], [BD, -hw, 0, 1], [BD, hw, 0, 1]]) {
+    const gap = 0.6, seg = BW / 2 - gap;                                // 앞 난간 가운데는 문 자리
+    for (const [len, x, z, rot] of [[seg, -(gap + seg / 2), hd, 0], [seg, gap + seg / 2, hd, 0],
+                                    [BW, 0, -hd, 0], [BD, -hw, 0, 1], [BD, hw, 0, 1]]) {
       const r = bx(len, 0.06, 0.06, C.wood, x, 0.45, z, g); if (rot) r.rotation.y = Math.PI / 2;
       const n = Math.round(len / 0.5);
       for (let i = 0; i <= n; i++) {
         const t = -len / 2 + i * len / n;
         bx(0.05, 0.45, 0.05, C.wood, rot ? x : t, 0.225, rot ? t : z, g);
       }
+    }
+    {                                                                   // 흰 정원 문
+      const white = 0xf4f1ea, gw = gap * 2 - 0.1, gh = 0.8;
+      for (const e of [-1, 1]) bx(0.09, 1.15, 0.09, white, e * gap, 0.575, hd, g);          // 기둥
+      bx(gap * 2 + 0.2, 0.08, 0.12, white, 0, 1.17, hd, g);                                 // 위 가로대
+      const hinge = new THREE.Group(); hinge.position.set(-gw / 2, 0, hd); g.add(hinge);
+      bx(gw, 0.06, 0.04, white, gw / 2, 0.12, 0, hinge);
+      bx(gw, 0.06, 0.04, white, gw / 2, gh, 0, hinge);
+      for (let i = 0; i < 6; i++) bx(0.05, gh - 0.1, 0.035, white, 0.07 + i * (gw - 0.14) / 5, (gh + 0.12) / 2, 0, hinge);
+      addDoor('GARDEN', hinge, 1.5);                                    // 정원 안쪽으로 열림
     }
     function leafTree(x, z, s) {
       cyl(0.07 * s, 0.09 * s, 0.7 * s, 0x6b4a2e, x, 0.35 * s, z, g);
@@ -306,6 +338,10 @@ export function createScene(container) {
   const sphOff = new THREE.Spherical(), off = new THREE.Vector3();
   const clock = new THREE.Clock();
   (function animate() {
+    for (const [id, d] of Object.entries(doors)) {
+      d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * 0.08;
+      if (doorwayGlow[id]) doorwayGlow[id].emissiveIntensity = 1.4 * d.hinge.rotation.y / d.openAngle;   // 열린 만큼 빛
+    }
     requestAnimationFrame(animate);
     if (sway) {
       off.copy(camera.position).sub(controls.target); sphOff.setFromVector3(off);
@@ -314,8 +350,9 @@ export function createScene(container) {
     }
     for (const m of Object.values(meshes)) {                   // 3D 조명이 목표 밝기로 부드럽게 따라감
       m.shown = (m.shown ?? 0) + ((m.goal ?? 0) - (m.shown ?? 0)) * 0.12;
-      m.glow.emissiveIntensity = 0.03 + m.shown / 100 * 2.5;
-      m.light.intensity = m.shown / 100 * 12;
+      m.flash = (m.flash ?? 0) * 0.94;                                   // 문이 열릴 때 반짝 (점점 사라짐)
+      m.glow.emissiveIntensity = 0.03 + m.shown / 100 * 2.5 + m.flash * 3;
+      m.light.intensity = m.shown / 100 * 12 + m.flash * 6;
     }
     controls.update();
     renderer.render(scene, camera);
@@ -368,6 +405,15 @@ export function createScene(container) {
     }
     sp.visible = !!state;
     if (state) sp.material.map = lockTex[state];
+    const d = doors[id];
+    if (d) {
+      const target = state === 'open' ? d.openAngle : 0;
+      if (target !== d.target && state === 'open' && id === 'GARDEN') {
+        meshes[id].glow.emissive.set(0xffc860);                          // 정원 문이 열리면 정원등이 반짝
+        meshes[id].flash = 1;
+      }
+      d.target = target;
+    }
   }
 
   return { canvas: renderer.domElement, pickAt, setZone, setLock, setSway: (v) => { sway = v; } };
