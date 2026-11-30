@@ -89,6 +89,24 @@ VS Code를 쓰면 Live Server 확장으로 `web/index.html`을 열어도 된다 
 
 Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 
+## 보드에 넣을 파일
+
+모든 파일은 Pico의 **맨 위 폴더(루트)**에 저장한다. 보드 안에 폴더를 만들지 않는다.
+리포에서 최신 파일을 받아 올린다 (단톡방 파일 말고).
+
+| 보드 | 넣을 파일 | 개수 | 설정 |
+|---|---|---|---|
+| **A (중앙)** | `gateway/`의 `main.py` `config.py` `protocol.py` `router.py` `mock_nodes.py` `transport.py` | 6 | `config.py`의 `NODE_MODE`: 혼자 시험 `"MOCK"` → 통합 `"UART"` |
+| **B (재즈바)** | `nodes/common/`의 `main.py` `node_runtime.py` `io_devices.py` `transport.py` `rfid.py` `mfrc522.py` + `nodes/B/config.py` | 7 | `LINK_MODE`: 혼자 시험 `"USB_TEST"` → 통합 `"UART_RUN"` |
+| **C (정원)** | `nodes/common/`의 같은 6개 + `nodes/C/config.py` | 7 | `LINK_MODE`: 혼자 시험 `"USB_TEST"` → 통합 `"UART_RUN"` |
+
+- B와 C는 공통 파일이 같고 **`config.py`만 다르다.** 보드에는 이름 그대로 `config.py`로 저장한다.
+- C에도 `rfid.py`, `mfrc522.py`를 넣는다 (`RFID_CS = None`이라 꺼져 있음, 없으면 시작할 때 오류).
+- A는 `tools/upload_gateway.py --port 포트 --mode MOCK|UART`로 올려도 된다 (기존 파일 백업 후 업로드).
+- 넣지 않는 것: `README.md`, `WIRING.md`, `mfrc522-LICENSE.txt`, `sim/`, `tests/`, `tools/`, `rehearsal/`, `web/`
+- 웹은 보드에 넣지 않고 PC에서 연다: Pages 링크 또는 `web/`에서 로컬 서버.
+- 올린 뒤 Thonny를 닫고 USB를 다시 꽂아야 웹이 포트를 열 수 있다.
+
 ## 웹 파일 구성
 
 | 파일 | 하는 일 |
