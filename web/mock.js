@@ -25,6 +25,7 @@ export function createMockLink(container) {
       <div class="knobRow"><div class="knob" title="드래그해서 돌리기 (휠도 됨)"></div>
         <div class="knobVal">가변저항<br><b class="kv">0</b> / 100</div></div>
       <button class="b">버튼 (${keyName})</button><button class="plug">선 뽑기</button>
+      ${id === 'JAZZ' ? '<br><button class="tagbtn">태그 찍기 (T)</button>' : ''}
       <p style="font-size:13px"><label><input type="checkbox" class="slow"> 느린 응답(1초)</label></p>`;
     container.appendChild(el);
     const q = (c) => el.querySelector(c);
@@ -55,6 +56,7 @@ export function createMockLink(container) {
         this.print({ type: 'state', node: id, seq: this.lastSeq, level: this.level, target: this.target, phase });
       },
       pressButton() { this.print({ type: 'input', node: id, event: 'step' }); },
+      tag(uid = 'A1B2C3D4') { this.print({ type: 'input', node: id, event: 'tag', uid }); },   // RC522에 태그를 댐
       // 가변저항(B10K): 실제 보드에선 ADC 0~65535를 0~100으로 바꾼 값
       turnTo(v) {
         this.knob = Math.max(0, Math.min(100, Math.round(v)));
@@ -94,6 +96,7 @@ export function createMockLink(container) {
     b.turnTo(0);
 
     q('.b').addEventListener('click', () => b.pressButton());
+    q('.tagbtn')?.addEventListener('click', () => b.tag());
     q('.plug').addEventListener('click', () => {
       b.connected = !b.connected;
       q('.plug').textContent = b.connected ? '선 뽑기' : '선 꽂기';
@@ -126,6 +129,7 @@ export function createMockLink(container) {
     if (e.repeat || e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') { e.preventDefault(); boards.JAZZ.pressButton(); }
     if (e.code === 'KeyG') boards.GARDEN.pressButton();
+    if (e.code === 'KeyT') boards.JAZZ.tag();
   });
   return link;
 }

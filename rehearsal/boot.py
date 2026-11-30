@@ -12,8 +12,8 @@ import types
 
 role, board_dir = sys.argv[1], os.path.abspath(sys.argv[2])
 here = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(here, "fake"))
 sys.path.insert(0, board_dir)
+sys.path.insert(0, os.path.join(here, "fake"))   # 가짜 machine·mfrc522가 보드 폴더의 진짜 드라이버보다 먼저
 
 # MicroPython에만 있는 time 함수
 _t0 = time.monotonic()

@@ -23,6 +23,7 @@ _uart_rx = {}
 _pins = {}
 _adc = {}
 usb_rx = bytearray()          # A의 USB로 들어온 바이트 (boot.py의 가짜 stdin이 읽음)
+_tag = [None]                 # 지금 리더기에 대고 있는 태그 번호 (가짜 mfrc522가 읽음)
 
 
 def send(obj):
@@ -59,6 +60,13 @@ def pump():
             _adc[m["pin"]] = m["value"]
         elif t == "usb":
             usb_rx.extend(m["data"].encode("latin-1"))
+        elif t == "tag":
+            _tag[0] = m["uid"]
+
+
+def current_tag():
+    pump()
+    return _tag[0]
 
 
 def _pin_no(p):

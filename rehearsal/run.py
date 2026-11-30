@@ -63,7 +63,8 @@ def build_boards(tmp, garden_dial):
             cfg = set_value(cfg, "DIAL_PIN", "26")
         open(os.path.join(d, "config.py"), "w", newline="").write(cfg)
         num = lambda k, default: int(m.group(1)) if (m := re.search(rf"^{k}\s*=\s*(\d+)", cfg, re.M)) else default
-        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None)}
+        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None),
+                      "rfid": num("RFID_CS", None)}
         dirs[node] = d
     return dirs, info
 
@@ -90,7 +91,8 @@ class Hub:
                 self.clients.discard(ws)
 
     def boards_msg(self):
-        return {"kind": "boards", "boards": {n: {"dial": self.info[n]["dial"] is not None, "wire": self.wire[n],
+        return {"kind": "boards", "boards": {n: {"dial": self.info[n]["dial"] is not None,
+                "rfid": self.info[n]["rfid"] is not None, "wire": self.wire[n],
                 "alive": n in self.boards, "led": self.led[n], "knob": self.dial[n]} for n in NODES},
                 "a_alive": "A" in self.boards}
 
@@ -113,6 +115,12 @@ class Hub:
                     self.wire[m["node"]] = bool(m["connected"])
                     print(f"[리허설] {m['node']} UART 선 {'연결' if self.wire[m['node']] else '끊음'}")
                     await self.broadcast(self.boards_msg())
+                elif k == "tag" and m["node"] in NODES and self.info[m["node"]]["rfid"] is not None:
+                    uid = str(m["uid"]).upper()
+                    if re.fullmatch(r"[0-9A-F]{8,20}", uid):       # 0.5초 대고 있다가 뗌
+                        await self.to_board(m["node"], {"t": "tag", "uid": uid})
+                        asyncio.get_running_loop().call_later(0.5, lambda n=m["node"]: asyncio.ensure_future(
+                            self.to_board(n, {"t": "tag", "uid": None})))
                 elif k == "reboot" and m["role"] in ("A",) + NODES:
                     await self.restart(m["role"])
         finally:

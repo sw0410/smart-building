@@ -18,6 +18,7 @@
 | `state` | B/C → A → 웹 | `{"type":"state","node":"JAZZ","seq":17,"level":24,"target":30,"phase":"fading"}` | 현재 PWM 밝기(`level`), 목표(`target`), 단계(`phase`) |
 | `input` (버튼) | B/C → A → 웹 | `{"type":"input","node":"GARDEN","event":"step"}` | 버튼 한 번. 웹이 다음 밝기를 정해 `set`을 보낸다 |
 | `input` (가변저항) | B/C → A → 웹 | `{"type":"input","node":"JAZZ","event":"dial","value":63}` | B10K 가변저항 위치 0~100. 웹이 그 값으로 `set`을 보낸다 |
+| `input` (RFID 태그) | B → A → 웹 | `{"type":"input","node":"JAZZ","event":"tag","uid":"A1B2C3D4"}` | 태그를 리더기에 댐. `uid`는 대문자 16진수 문자열(4~10바이트). 잠금 판단은 웹이 한다 |
 | `hello` | B/C → A → 웹 | `{"type":"hello","node":"GARDEN"}` | 부팅·연결 시작 알림. 웹은 이전 대기 명령을 버리고 새 `state`를 기다린다 |
 | `link` | A → 웹 | `{"type":"link","node":"JAZZ","status":"offline","source":"UART"}` | A가 본 구역 연결 상태. 1초마다. `status`: `online`/`offline`(3초 무수신), `source`: `UART`(실물) / `MOCK`(A 안의 모의 노드) |
 
@@ -38,6 +39,19 @@
 - 가만히 있을 때 **±1 잡음은 보내지 않는다.** 실제로 2 이상 돌린 뒤에만 마무리 값을 보낸다.
 - **부팅할 때 위치는 보내지 않는다.** (켜자마자 밝기가 바뀌지 않게. 돌리는 순간 가변저항 위치가 이긴다)
 - 보드는 가변저항 값을 직접 적용하지 않는다. 웹이 보낸 `set`으로만 밝기가 바뀐다.
+
+### RFID `tag` 보내는 규칙 (`nodes/common/rfid.py`)
+
+- 보드별 설정: B는 `RFID_CS = 13` 등 SPI1 핀 (`nodes/B/WIRING.md`), 리더기를 안 단 보드는 `RFID_CS = None`.
+- 0.1초마다 확인. 태그를 대면 **한 번만** 보낸다. 대고 있는 동안은 다시 보내지 않는다.
+- 1.5초 이상 떨어졌다가 다시 대면 새로 찍은 것으로 본다.
+- 리더기 오류가 나도 보드는 멈추지 않는다.
+
+### 웹의 잠금 규칙 (재즈바)
+
+- 처음에는 **잠김**. 잠긴 동안 재즈바의 버튼(`step`)·가변저항(`dial`)은 무시한다. 웹 조작판은 잠그지 않는다.
+- 등록된 태그를 찍으면 **60초 동안 열림**. 열린 동안 다시 찍으면 바로 잠김.
+- 등록 목록은 `web/spaces.js`의 `TAGS`. 비어 있으면 어떤 태그든 받아 준다 (처음 시험할 때 기록창에 찍힌 번호를 등록).
 
 ## 지킬 규칙
 

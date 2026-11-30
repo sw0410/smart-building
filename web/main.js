@@ -7,6 +7,7 @@ import { startControl } from './control.js';
 import { createMockLink } from './mock.js';
 import { createSerialLink } from './serial.js';
 import { createRehearsalLink } from './rehearsal.js';
+import { createAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -47,4 +48,13 @@ if (isRehearsal) {
   $('connect').addEventListener('click', () => (link.connected ? link.disconnect() : link.connect()));
 }
 
-startControl({ link, view });
+// 음악: 브라우저 규칙상 버튼을 눌러야 소리가 난다
+const audio = createAudio();
+$('sound').addEventListener('click', async () => {
+  const on = await audio.toggle();
+  $('sound').textContent = on ? '소리 끄기' : '소리 켜기';
+  $('sound').classList.toggle('on', on);
+});
+window.audio = audio;   // 시험용
+
+startControl({ link, view, audio });

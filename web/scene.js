@@ -340,5 +340,35 @@ export function createScene(container) {
     m.edge.material.color.set(pending ? 0xffb347 : !online ? 0xff5555 : 0xffffff);
   }
 
-  return { canvas: renderer.domElement, pickAt, setZone, setSway: (v) => { sway = v; } };
+  // RFID 잠금 자물쇠: 방 위에 떠 있는 표시. state = 'locked' | 'open' | null(표시 안 함)
+  const lockSprites = {};
+  function lockTexture(state) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c = cv.getContext('2d');
+    const col = state === 'locked' ? '#ff5a5a' : '#6fdc8c';
+    c.fillStyle = 'rgba(10,14,30,0.75)'; c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = col; c.lineWidth = 11; c.lineCap = 'round';
+    c.beginPath();                                                  // 고리: 열리면 오른쪽 다리가 들림
+    if (state === 'locked') { c.moveTo(42, 62); c.lineTo(42, 46); c.arc(64, 46, 22, Math.PI, 0); c.lineTo(86, 62); }
+    else { c.moveTo(42, 62); c.lineTo(42, 40); c.arc(64, 40, 22, Math.PI, 0); c.lineTo(86, 46); }
+    c.stroke();
+    c.fillStyle = col; c.fillRect(32, 60, 64, 44);                  // 몸통
+    c.fillStyle = 'rgba(10,14,30,0.9)'; c.beginPath(); c.arc(64, 78, 7, 0, Math.PI * 2); c.fill(); c.fillRect(61, 80, 6, 14);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const lockTex = { locked: lockTexture('locked'), open: lockTexture('open') };
+  function setLock(id, state) {
+    let sp = lockSprites[id];
+    if (!sp) {
+      if (!state) return;
+      sp = lockSprites[id] = new THREE.Sprite(new THREE.SpriteMaterial({ map: lockTex.locked, depthTest: false }));
+      const p = meshes[id].pick.position, box = meshes[id].pick.geometry.parameters;
+      sp.position.set(p.x + box.width / 2 - 0.5, p.y + box.height / 2 + 0.55, p.z + box.depth / 2 - 0.4);
+      sp.scale.set(0.8, 0.8, 1); sp.renderOrder = 10; scene.add(sp);
+    }
+    sp.visible = !!state;
+    if (state) sp.material.map = lockTex[state];
+  }
+
+  return { canvas: renderer.domElement, pickAt, setZone, setLock, setSway: (v) => { sway = v; } };
 }

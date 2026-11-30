@@ -1,17 +1,18 @@
 // 관제 로직: 구역 상태, 조작판, 보드 메시지 처리.
 // 규칙(shared/protocol.md): 밝기는 웹이 정해 set으로 보낸다 / 실물은 state(phase=done)를 받아야 완료 /
 // 3초 무수신이면 확인 불가 / 다시 연결되면 보드 값부터 맞추고 지난 명령은 재생하지 않는다.
-import { SPACES, START, byId } from './spaces.js';
+import { SPACES, START, byId, TAGS, UNLOCK_MS } from './spaces.js';
 import { log } from './log.js';
 
-export function startControl({ link, view }) {
+export function startControl({ link, view, audio }) {
   const $ = (id) => document.getElementById(id);
 
   const zones = {};
   for (const s of SPACES) {
     zones[s.id] = { level: START[s.id] ?? 0, online: !s.physical, lastHeard: 0,
                     pending: false, pendingSeq: null, target: null,
-                    boardTarget: null, phase: null };   // 보드가 보고한 목표와 단계 (state의 target, phase)
+                    boardTarget: null, phase: null,     // 보드가 보고한 목표와 단계 (state의 target, phase)
+                    locked: !!s.lock, unlockUntil: 0 }; // RFID 잠금 (lock 구역만)
   }
   // 적용 중인가: 웹이 보낸 명령을 기다리는 중이거나, 보드가 아직 페이드 중이라고 보고함
   const busy = (z) => z.pending || (z.online && z.phase === 'fading');
@@ -40,6 +41,8 @@ export function startControl({ link, view }) {
     const z = zones[s.id];
     const sel = s.id === selected;
     view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z) });
+    audio?.setZone(s.id, { level: z.level, online: z.online });          // 조명이 켜진 만큼 음악 볼륨
+    view.setLock?.(s.id, s.lock ? (z.locked ? 'locked' : 'open') : null);
     const chip = $('chip-' + s.id);
     chip.classList.toggle('sel', sel);
     const dot = chip.querySelector('.dot');
@@ -55,7 +58,11 @@ export function startControl({ link, view }) {
     else if (busy(z)) st = `<span class="tag pend">적용 중 → 목표 ${goalOf(z)}</span>`;
     else st = '<span class="tag ok">적용 완료</span>';
     const lv = s.physical && !z.online ? (z.lastHeard ? z.level + ' (마지막 확인값)' : '—') : z.level;
-    $('info').innerHTML = `<b>${s.name}</b> · ${where} · ${s.physical ? '실물 연동' : '가상 구역'} ${st}<br>확인된 밝기: ${lv}`;
+    let lockTag = '';
+    if (s.lock) lockTag = z.locked
+      ? ' <span class="tag unknown">잠김 · 태그를 찍어야 버튼·가변저항 동작</span>'
+      : ` <span class="tag ok">열림 · ${Math.max(0, Math.ceil((z.unlockUntil - Date.now()) / 1000))}초</span>`;
+    $('info').innerHTML = `<b>${s.name}</b> · ${where} · ${s.physical ? '실물 연동' : '가상 구역'} ${st}${lockTag}<br>확인된 밝기: ${lv}`;
 
     const sc = scope();
     const locked = sc === 'zone' && s.physical && !z.online;   // 여러 구역 조작은 잠그지 않고, 확인 불가 구역만 건너뜀
@@ -136,6 +143,31 @@ export function startControl({ link, view }) {
       return;
     }
 
+    if (msg.type === 'input' && msg.event === 'tag') {
+      log('보드 → 웹: ' + line, 'to-web');
+      const uid = typeof msg.uid === 'string' ? msg.uid.toUpperCase() : '';
+      if (!/^[0-9A-F]{8,20}$/.test(uid) || !byId(msg.node).lock) { log('  태그 무시 (형식이 다르거나 잠금 없는 구역)', 'note'); return; }
+      if (TAGS.length && !TAGS.includes(uid)) { log(`  등록되지 않은 태그 ${uid}`, 'warn'); return; }
+      if (z.locked) {
+        z.locked = false; z.unlockUntil = Date.now() + UNLOCK_MS;
+        log(`  태그 ${uid} → ${byId(msg.node).name} 열림 (${UNLOCK_MS / 1000}초)`, 'note');
+      } else {
+        z.locked = true;
+        log(`  태그 ${uid} → ${byId(msg.node).name} 잠금`, 'note');
+      }
+      renderAll();
+      return;
+    }
+
+    if ((msg.type === 'input') && (msg.event === 'step' || msg.event === 'dial') && z.locked) {
+      if (Date.now() - (z.lockWarnAt ?? 0) > 2000) {                    // 가변저항은 자주 오니 2초에 한 번만 알림
+        z.lockWarnAt = Date.now();
+        log('보드 → 웹: ' + line, 'to-web');
+        log(`  ${byId(msg.node).name} 잠김: 태그를 먼저 찍어 주세요 (입력 무시)`, 'warn');
+      }
+      return;
+    }
+
     if (msg.type === 'input' && msg.event === 'step') {
       log('보드 → 웹: ' + line, 'to-web');
       const from = goalOf(z);                                        // 지금 출력이 아니라 목표 기준 (페이드 중이어도)
@@ -167,6 +199,13 @@ export function startControl({ link, view }) {
   };
 
   setInterval(() => {
+    for (const s of SPACES) {                                        // 열린 시간이 끝나면 다시 잠금
+      const z = zones[s.id];
+      if (s.lock && !z.locked) {
+        if (Date.now() >= z.unlockUntil) { z.locked = true; log(`  ${s.name} 열린 시간 끝 → 잠금`, 'note'); renderAll(); }
+        else if (selected === s.id) renderInfo();                     // 남은 초 갱신
+      }
+    }
     for (const id of PHYSICAL) {
       const z = zones[id];
       if (z.online && Date.now() - z.lastHeard >= TIMEOUT_MS) {
