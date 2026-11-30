@@ -101,7 +101,7 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 | **C (정원)** | `nodes/common/`의 같은 6개 + `nodes/C/config.py` | 7 | `LINK_MODE`: 혼자 시험 `"USB_TEST"` → 통합 `"UART_RUN"` |
 
 - B와 C는 공통 파일이 같고 **`config.py`만 다르다.** 보드에는 이름 그대로 `config.py`로 저장한다.
-- C에도 `rfid.py`, `mfrc522.py`를 넣는다 (`RFID_CS = None`이라 꺼져 있음, 없으면 시작할 때 오류).
+- C에도 같은 6개를 넣는다. `rfid.py`는 **꼭 필요**(없으면 시작할 때 오류), `mfrc522.py`는 C에선 안 쓰지만 B와 똑같이 맞춰 두면 헷갈리지 않는다.
 - A는 `tools/upload_gateway.py --port 포트 --mode MOCK|UART`로 올려도 된다 (기존 파일 백업 후 업로드).
 - 넣지 않는 것: `README.md`, `WIRING.md`, `mfrc522-LICENSE.txt`, `sim/`, `tests/`, `tools/`, `rehearsal/`, `web/`
 - 웹은 보드에 넣지 않고 PC에서 연다: Pages 링크 또는 `web/`에서 로컬 서버.
