@@ -12,6 +12,12 @@ def integer(value, low=0, high=None):
     return type(value) is int and value >= low and (high is None or value <= high)
 
 
+def valid_uid(value):
+    # RFID tag id from nodes/common/rfid.py: upper-case hex, 4..10 bytes.
+    return (isinstance(value, str) and 8 <= len(value) <= 20 and len(value) % 2 == 0
+            and all(ch in "0123456789ABCDEF" for ch in value))
+
+
 def valid_set(message):
     return (isinstance(message, dict) and message.get("type") == "set"
             and message.get("node") in NODES and integer(message.get("seq"))
@@ -26,7 +32,8 @@ def valid_node_message(message, node):
         return True
     if kind == "input":
         return (message.get("event") == "step" or
-                (message.get("event") == "dial" and integer(message.get("value"), 0, 100)))
+                (message.get("event") == "dial" and integer(message.get("value"), 0, 100)) or
+                (message.get("event") == "tag" and valid_uid(message.get("uid"))))
     if kind != "state":
         return False
     # The team's web protocol uses null before the first SET; v3 used zero.
@@ -41,6 +48,8 @@ def valid_node_message(message, node):
 def clean(message):
     if message["type"] == "input" and message["event"] == "dial":
         return {key: message[key] for key in ("type", "node", "event", "value")}
+    if message["type"] == "input" and message["event"] == "tag":
+        return {key: message[key] for key in ("type", "node", "event", "uid")}
     fields = {
         "set": ("type", "node", "seq", "level"),
         "state": ("type", "node", "seq", "level", "target", "phase"),

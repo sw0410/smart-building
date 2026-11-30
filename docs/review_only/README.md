@@ -26,3 +26,5 @@ RFID 태그 입력을 A가 웹으로 넘기도록 하는 제안입니다. 지금
 - `tests/test_rfid_tag.py`: 통과·거부·필드 정리·라우터 전달 4개
 - 적용: 리포 최상위에서 `git apply docs/review_only/gateway_rfid_tag.patch` → `python -m pytest -q tests` (43개 통과 확인)
 - 메시지 형식: `shared/protocol.md`의 RFID `tag`
+
+> 2026-11-30: `gateway_rfid_tag.patch`는 승우 요청으로 `gateway/protocol.py`와 `tests/test_rfid_tag.py`에 적용했고 패치 파일은 지웠습니다 (테스트 43개 통과, 리허설에서 태그 → A → 웹 확인). **실물 A 보드에는 `gateway/protocol.py`를 다시 올려야 합니다.**
