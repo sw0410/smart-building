@@ -2,6 +2,7 @@
 // serial.js·mock.js와 똑같은 모양의 link { send(line), onLine } 를 돌려주므로 control.js는 셋을 구분하지 않는다.
 // 오른쪽 패널의 버튼·가변저항·선 뽑기·재부팅은 '가짜 하드웨어'만 움직이고, 판단은 전부 실제 보드 코드가 한다.
 import { log } from './log.js';
+import { makeReaderPanel } from './reader_panel.js';
 
 export function createRehearsalLink(container, url = 'ws://localhost:8770') {
   let ws = null;
@@ -31,8 +32,7 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
       <p>LED: <span class="lv">0</span>% <span class="alive" style="font-size:12px"></span></p>
       ${hasDial ? `<div class="knobRow"><div class="knob" title="드래그 또는 휠"></div>
         <div class="knobVal">가변저항<br><b class="kv">0</b> / 100</div></div>` : '<p style="font-size:12px;color:#888">가변저항 없음 (config DIAL_PIN=None)</p>'}
-      <button class="b">버튼 (${keyName})</button><button class="plug">선 뽑기</button><button class="reboot">재부팅</button>
-      ${hasRfid ? '<br><button class="tagbtn">태그 찍기 (T)</button> <button class="tagbtn2">모르는 태그</button>' : ''}`;
+      <button class="b">버튼 (${keyName})</button><button class="plug">선 뽑기</button><button class="reboot">재부팅</button>`;
     container.appendChild(el);
     const q = (c) => el.querySelector(c);
     const press = (on) => hw({ kind: 'button', node: id, pressed: on });
@@ -41,11 +41,6 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
     q('.b').addEventListener('pointerleave', () => press(false));
     q('.plug').onclick = () => hw({ kind: 'wire', node: id, connected: q('.plug').textContent !== '선 뽑기' });
     q('.reboot').onclick = () => hw({ kind: 'reboot', role: id });
-    // RC522에 태그를 잠깐 댔다 뗌 (판단은 펌웨어 rfid.py → A → 웹)
-    if (hasRfid) {
-      q('.tagbtn').onclick = () => hw({ kind: 'tag', node: id, uid: 'A1B2C3D4' });
-      q('.tagbtn2').onclick = () => hw({ kind: 'tag', node: id, uid: '0E0F1011' });
-    }
     const p = { el, q, knob: 0 };
     if (hasDial) {
       const knobEl = q('.knob');
@@ -78,6 +73,8 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
       if (!panels[id]) {
         panels[id] = makePanel(id, keys[id] || id, b.dial, b.rfid);
         if (b.dial) panels[id].setKnob(Math.round(b.knob * 100));
+        // RC522에 태그를 잠깐 댔다 뗌 (판단은 펌웨어 rfid.py → A → 웹). 리더기 패널은 따로
+        if (b.rfid && !readerMade) { readerMade = true; readerBoard = id; }
       }
       const p = panels[id];
       p.q('.plug').textContent = b.wire ? '선 뽑기' : '선 꽂기';
@@ -86,7 +83,12 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
       setLed(id, b.led);
     }
     aPanel.querySelector('.alive').textContent = m.a_alive ? 'A 동작 중' : 'A 꺼짐 (재부팅 중)';
+    if (readerBoard && !readerShown) {
+      readerShown = true;
+      makeReaderPanel(container, readerBoard, (uid) => hw({ kind: 'tag', node: readerBoard, uid }));
+    }
   }
+  let readerMade = false, readerShown = false, readerBoard = null;
   function setLed(id, level) {
     const p = panels[id]; if (!p) return;
     p.q('.lv').textContent = level;
@@ -110,7 +112,6 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
   // 키보드: 누르고 있는 동안 버튼이 눌린 상태 (펌웨어가 직접 떨림 방지·한 번 누름 판단)
   const KEY = { Space: 'JAZZ', KeyG: 'GARDEN' };
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyT' && !e.repeat && e.target.tagName !== 'INPUT') { hw({ kind: 'tag', node: 'JAZZ', uid: 'A1B2C3D4' }); return; }
     if (e.repeat || e.target.tagName === 'INPUT' || !KEY[e.code] || !panels[KEY[e.code]]) return;
     e.preventDefault(); panels[KEY[e.code]].press(true);
   });
