@@ -1,6 +1,6 @@
 # A 중앙 보드 · 남주현
 
-A는 USB로 웹과 연결하고 JAZZ는 UART0(GP0 TX/GP1 RX), GARDEN은 UART1(GP4 TX/GP5 RX), 115200 baud로 연결합니다. 기본 `NODE_MODE="UART"`는 실물 B/C 통합용입니다. 혼자 통신을 모의 시험할 때만 `MOCK`로 바꿉니다. 두 모드 모두 A의 인증을 통과해야 제어할 수 있습니다.
+A는 USB로 웹과 연결하고 JAZZ는 UART0(GP0 TX/GP1 RX), GARDEN은 UART1(GP4 TX/GP5 RX), 115200 baud로 연결합니다. 기본 `NODE_MODE="UART"`는 실물 B/C 통합용입니다. 혼자 통신을 모의 시험할 때만 `MOCK`로 바꿉니다. 두 모드 모두 A의 인증을 통과해야 제어할 수 있습니다. **실물 카드·키패드를 A만 연결해 확인할 때는 UART를 유지**합니다. [A 단독 시작 안내](../docs/A_START_HERE.md)를 따르세요.
 
 Pico 루트에 다음 **Python 파일 10개**를 올립니다.
 

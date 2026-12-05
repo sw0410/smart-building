@@ -1,5 +1,7 @@
 # PC 시험·업로드 도구 · 남주현
 
+승우 PC에서 처음 받았다면 [A 단독 시작 안내](../docs/A_START_HERE.md)와 [GPT 인계문](../docs/SEUNGWOO_GPT_HANDOFF.md)을 먼저 읽습니다.
+
 모든 명령은 저장소 루트에서 실행합니다. Windows에서는 python3 대신 py를 사용할 수 있습니다.
 
 ```sh
