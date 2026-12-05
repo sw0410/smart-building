@@ -14,7 +14,11 @@ python3 tools/node_console.py --simulate
 `python3 tools/node_console.py --list`.
 단일 B/C는 `--port 실제포트 --node JAZZ` 또는 `--node GARDEN`으로 USB_TEST합니다.
 
-`upload_gateway.py`는 지정한 A 포트의 기존 6개 파일을 백업한 뒤 업로드합니다.
+`upload_gateway.py`는 지정한 A 포트의 덮어쓸 기존 파일을 백업한 뒤 11개 Python 파일과 드라이버 라이선스를 업로드합니다. 기본 모드는 UART입니다. PC의 gateway/config.py가 장치 설정을 덮으므로 UID·PIN·부저 설정을 원본에도 먼저 반영합니다. keypad_map.json은 보존합니다.
 이 도구로 B/C에 A 코드를 올리지 마세요.
 
-[상세 사용법](../docs/A_사용안내.md) · [호환 사항](../docs/A_연동안내_20261128.md)
+[현재 세 보드 설치·시험 안내](../docs/ABC_SETUP.md)
+
+- `calibrate_keypad.py`: PC의 Thonny에서 열되 **A Pico MicroPython**으로 실행하여 A에 keypad_map.json을 저장합니다.
+- `run_access_web.py`: **PC Local Python**으로 실행하여 같은 저장소 버전의 web을 엽니다. 보드에는 넣지 않습니다.
+- `upload_gateway.py --port 실제포트 --mode UART --dry-run`: 장치 연결 없이 업로드 대상과 파일 존재를 확인합니다.

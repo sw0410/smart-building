@@ -116,9 +116,12 @@ class PWM:
     def __init__(self, pin, *args, **kwargs):
         self.pin = _pin_no(pin)
         self.d = None
+        self.f = 1000
 
     def freq(self, f=None):
-        return 1000
+        if f is not None:
+            self.f = int(f)
+        return self.f
 
     def duty_u16(self, d=None):
         if d is None:
@@ -126,7 +129,7 @@ class PWM:
         d = int(d)
         if d != self.d:
             self.d = d
-            send({"t": "pwm", "pin": self.pin, "duty": d})
+            send({"t": "pwm", "pin": self.pin, "duty": d, "frequency": self.f})
 
     def deinit(self):
         pass

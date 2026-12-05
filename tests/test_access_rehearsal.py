@@ -34,6 +34,7 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
             "--ws-port", str(ws_port), "--board-port", str(board_port),
             cwd=ROOT, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         ws = None
+        tones = []
         try:
             for _ in range(60):
                 if process.returncode is not None:
@@ -58,6 +59,8 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
                     if left <= 0:
                         self.fail("missing expected A report")
                     event = json.loads(await asyncio.wait_for(ws.recv(), left))
+                    if event.get("kind") == "buzzer":
+                        tones.append(event)
                     if event.get("kind") == "line":
                         try:
                             msg = json.loads(event["line"])
@@ -73,6 +76,8 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
                         event = json.loads(await asyncio.wait_for(ws.recv(), left))
                     except asyncio.TimeoutError:
                         break
+                    if event.get("kind") == "buzzer":
+                        tones.append(event)
                     if event.get("kind") == "line":
                         msg = json.loads(event["line"])
                         self.assertFalse(msg.get("type") == "state" and msg.get("seq") == seq,
@@ -94,19 +99,25 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
             await command({"type": "set", "node": "JAZZ", "seq": 102, "level": 63})
             done = await until(lambda m: m.get("type") == "state" and m.get("seq") == 102 and m.get("phase") == "done")
             self.assertEqual((done["node"], done["level"]), ("JAZZ", 63))
+            self.assertEqual([t["frequency"] for t in tones if t["duty"]], [1047, 1319, 1568])
+            self.assertEqual(tones[-1]["duty"], 0)
             garden = await until(lambda m: m.get("type") == "state" and m.get("node") == "GARDEN")
             self.assertEqual(garden["level"], 0)
 
+            tones.clear()
             await send({"kind": "tag", "node": "A", "uid": "DEADBEEF"})
             denied = await until(lambda m: m.get("type") == "access" and m.get("reason") == "unregistered")
             self.assertEqual(denied["status"], "locked")
             await command({"type": "set", "node": "GARDEN", "seq": 103, "level": 100})
             await assert_no_target(103)
+            self.assertEqual([t["frequency"] for t in tones if t["duty"]], [440, 440, 440])
+            self.assertEqual(tones[-1]["duty"], 0)
             await command({"type": "access", "action": "lock"})
             await until(lambda m: m.get("type") == "access" and m.get("reason") == "locked")
 
             # Feed passive keypad contacts through fake machine.Pin; no USB PIN API.
             await asyncio.sleep(.6)
+            tones.clear()
             for key in "1234#":
                 await send({"kind": "key", "key": key})
                 await asyncio.sleep(.3)
@@ -117,8 +128,20 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
             await command({"type": "set", "node": "GARDEN", "seq": 104, "level": 75})
             done = await until(lambda m: m.get("type") == "state" and m.get("seq") == 104 and m.get("phase") == "done")
             self.assertEqual((done["node"], done["level"]), ("GARDEN", 75))
+            self.assertEqual([t["frequency"] for t in tones if t["duty"]], [1047, 1319, 1568])
+            self.assertEqual(tones[-1]["duty"], 0)
             await send({"kind": "key", "key": "*"})
             await until(lambda m: m.get("type") == "access" and m.get("status") == "locked" and m.get("reason") == "locked")
+
+            await asyncio.sleep(.4)
+            tones.clear()
+            for key in "1111#":
+                await send({"kind": "key", "key": key})
+                await asyncio.sleep(.3)
+            await until(lambda m: m.get("type") == "access" and m.get("reason") == "pin_invalid")
+            await assert_no_target(103, seconds=1)
+            self.assertEqual([t["frequency"] for t in tones if t["duty"]], [440, 440, 440])
+            self.assertEqual(tones[-1]["duty"], 0)
 
             # A restart must not retain a grant; earlier rejected commands cannot replay.
             await send({"kind": "reboot", "role": "A"})

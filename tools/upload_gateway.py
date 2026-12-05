@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime
 import importlib.util
 import json
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -12,21 +13,26 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("config.py", "protocol.py", "router.py", "mock_nodes.py", "transport.py",
-         "access.py", "access_reader.py", "keypad.py", "mfrc522.py", "mfrc522-LICENSE.txt", "main.py")
+         "access.py", "access_reader.py", "keypad.py", "buzzer.py", "mfrc522.py", "mfrc522-LICENSE.txt", "main.py")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, help="actual A serial port; no auto-selection")
-    parser.add_argument("--mode", choices=("MOCK", "UART"), default="MOCK")
+    parser.add_argument("--mode", choices=("MOCK", "UART"), default="UART")
     parser.add_argument("--dry-run", action="store_true", help="show plan without opening a device")
     args = parser.parse_args()
     config = (ROOT/"gateway/config.py").read_text(encoding="utf-8")
-    old = 'NODE_MODE = "MOCK"'
-    if config.count(old) != 1:
-        parser.error('gateway/config.py must retain its default NODE_MODE = "MOCK"; choose --mode here')
+    pattern = r'^NODE_MODE\s*=\s*"(?:MOCK|UART)"\s*$'
+    config, count = re.subn(pattern, 'NODE_MODE = "%s"' % args.mode, config, flags=re.M)
+    if count != 1:
+        parser.error('gateway/config.py must contain one NODE_MODE assignment')
+    missing = [name for name in FILES if not (ROOT/"gateway"/name).is_file()]
+    if missing:
+        parser.error('Missing firmware files: ' + ', '.join(missing))
     print("Target: %s | NODE_MODE=%s | Pico A only" % (args.port, args.mode))
     print("Files: " + ", ".join(FILES))
+    print("config.py is replaced by the PC copy. Save your UID/PIN/buzzer settings there first; keypad_map.json is preserved.")
     if args.dry_run:
         print("DRY RUN: list board files -> back up matching files -> upload -> hard reset. No device opened.")
         return 0
@@ -64,7 +70,7 @@ def main():
             for name in FILES:
                 data = (ROOT/"gateway"/name).read_bytes()
                 if name == "config.py":
-                    data = config.replace(old, 'NODE_MODE = "%s"' % args.mode).encode("utf-8")
+                    data = config.encode("utf-8")
                 (stage/name).write_bytes(data)
             run("fs", "cp", *(str(stage/name) for name in FILES), ":/")
         run("reset")

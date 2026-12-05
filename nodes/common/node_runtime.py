@@ -2,7 +2,6 @@ import time
 import json
 import config
 import io_devices
-import rfid
 import transport
 
 # 마지막 명령 번호
@@ -118,18 +117,6 @@ def main_loop():
                 "node": config.NODE_ID,
                 "event": "dial",
                 "value": dial_value
-            })
-
-        # RFID 태그 감지 (RFID 핀이 없으면 항상 None)
-        tag_uid = rfid.read_tag_event()
-
-        if tag_uid is not None:
-
-            transport.send_message({
-                "type": "input",
-                "node": config.NODE_ID,
-                "event": "tag",
-                "uid": tag_uid
             })
 
         # 상태 보고 주기 결정

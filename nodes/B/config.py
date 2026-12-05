@@ -4,8 +4,8 @@
 
 NODE_ID = "JAZZ"
 
-# 개별 개발 모드: "USB_TEST" (PC와 USB로 직접) / 통합: "UART_RUN" (A 보드와 UART로)
-LINK_MODE = "USB_TEST"
+# 기본값은 A 보드와 UART 통합. PC에서 개별 시험할 때만 "USB_TEST"로 바꾼다.
+LINK_MODE = "UART_RUN"
 
 # LED 및 버튼 핀 설정
 LED_PIN = 15        # GP15, 물리 20번
@@ -29,14 +29,5 @@ STATE_INTERVAL_MS = 1000
 ACTIVE_STATE_INTERVAL_MS = 100
 
 # 가변저항(B10K) 가운데 다리: GP26(ADC0), 물리 31번
-# 제안 단계라 공통 코드에서 아직 쓰지 않음 (shared/protocol.md의 dial 참고)
+# 공통 코드에서 input/dial 이벤트로 A에 전송한다.
 DIAL_PIN = 26
-
-# RFID 리더기(RC522) — SPI1. 배선은 nodes/B/WIRING.md
-# RC522는 3.3V 전용 (5V 연결 금지)
-RFID_SPI_ID = 1
-RFID_SCK = 10       # GP10, 물리 14번 → RC522 SCK
-RFID_MOSI = 11      # GP11, 물리 15번 → RC522 MOSI
-RFID_MISO = 12      # GP12, 물리 16번 → RC522 MISO
-RFID_CS = 13        # GP13, 물리 17번 → RC522 SDA(SS)
-RFID_RST = 9        # GP9,  물리 12번 → RC522 RST

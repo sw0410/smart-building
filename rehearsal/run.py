@@ -58,6 +58,8 @@ def build_boards(tmp, garden_dial):
     cfg = set_value(cfg, "NODE_MODE", '"UART"')
     # This UID belongs only to the on-screen fake keychain, never to the real kit.
     cfg = set_value(cfg, "ACCESS_ALLOWED_UIDS", '("A1B2C3D4",)')
+    # Exercise real buzzer scheduling against fake GPIO; no speaker is played.
+    cfg = set_value(cfg, "BUZZER_ENABLED", 'True')
     open(os.path.join(a, "config.py"), "w", newline="").write(cfg)
     with open(os.path.join(a, "keypad_map.json"), "w") as f:
         json.dump({"version": 1, "pins": KEYPAD_PINS, "keys": KEYPAD_MAP}, f)
@@ -69,13 +71,11 @@ def build_boards(tmp, garden_dial):
                 shutil.copy(os.path.join(ROOT, "nodes", "common", f), d)
         cfg = open(os.path.join(ROOT, "nodes", sub, "config.py"), newline="").read()
         cfg = set_value(cfg, "LINK_MODE", '"UART_RUN"')
-        cfg = set_value(cfg, "RFID_CS", "None")  # the single reader now belongs to A
         if node == "GARDEN" and garden_dial:
             cfg = set_value(cfg, "DIAL_PIN", "26")
         open(os.path.join(d, "config.py"), "w", newline="").write(cfg)
         num = lambda k, default: int(m.group(1)) if (m := re.search(rf"^{k}\s*=\s*(\d+)", cfg, re.M)) else default
-        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None),
-                      "rfid": num("RFID_CS", None)}
+        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None)}
         dirs[node] = d
     return dirs, info
 
@@ -104,7 +104,7 @@ class Hub:
 
     def boards_msg(self):
         return {"kind": "boards", "boards": {n: {"dial": self.info[n]["dial"] is not None,
-                "rfid": self.info[n]["rfid"] is not None, "wire": self.wire[n],
+                "wire": self.wire[n],
                 "alive": n in self.boards, "led": self.led[n], "knob": self.dial[n]} for n in NODES},
                 "a_alive": "A" in self.boards, "a_reader": True, "a_keypad": True}
 
@@ -178,6 +178,9 @@ class Hub:
                 elif t == "pwm" and role in NODES and m["pin"] == self.info[role]["led"]:
                     self.led[role] = round(m["duty"] * 100 / 65535)
                     await self.broadcast({"kind": "led", "node": role, "level": self.led[role]})
+                elif t == "pwm" and role == "A" and m["pin"] == 16:
+                    await self.broadcast({"kind": "buzzer", "node": "A", "duty": m["duty"],
+                                          "frequency": m.get("frequency", 0)})
                 elif t == "usb" and role == "A":
                     self.usb_buf += m["data"].encode("latin-1")
                     while b"\n" in self.usb_buf:

@@ -65,7 +65,7 @@ class Router:
                 and not self.access.can_control(now)):
             self.rejected += 1
             return False
-        # B/C tag telemetry is never passed to the A authentication policy.
+        # Node messages have already been restricted to lighting/status events.
         if message["type"] == "state":
             self.last_state[node] = now
             if not self.online[node]:

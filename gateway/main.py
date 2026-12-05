@@ -9,6 +9,7 @@ def run():
     from access import AccessController
     from access_reader import AccessReader
     from keypad import KeypadReader
+    from buzzer import Buzzer
     from mock_nodes import MockNodes
     from transport import USBTransport, UARTTransport
 
@@ -34,12 +35,13 @@ def run():
             return mock.send(node, message, time.ticks_ms())
         return ports[node].send(message)
 
+    buzzer = Buzzer(config, diff=time.ticks_diff)
     access = AccessController(usb.send,
         allowed_uids=config.ACCESS_ALLOWED_UIDS,
         timeout_ms=config.ACCESS_TIMEOUT_MS, report_ms=config.ACCESS_REPORT_MS,
         diff=time.ticks_diff, now_ms=time.ticks_ms, pin=config.ACCESS_PIN,
         pin_retry_ms=config.ACCESS_PIN_RETRY_MS,
-        pin_attempts=config.ACCESS_PIN_ATTEMPTS)
+        pin_attempts=config.ACCESS_PIN_ATTEMPTS, on_outcome=buzzer.play)
     reader = AccessReader(config, diff=time.ticks_diff)
     keypad = KeypadReader(config, diff=time.ticks_diff)
     router = Router(send_node, usb.send, config.NODE_MODE, config.OFFLINE_MS,
@@ -49,6 +51,7 @@ def run():
     last_button = time.ticks_ms()
     try:
         while True:
+            buzzer.tick(time.ticks_ms())
             observation = reader.poll(time.ticks_ms())
             now = time.ticks_ms()  # A hardware poll may take measurable time.
             access.set_reader(observation['reader'], now)
@@ -77,9 +80,11 @@ def run():
                     for message in ports[node].read_messages(config.RX_BYTES_PER_TICK):
                         router.handle_node_message(node, message, now)
             router.check_timeout(now)
+            buzzer.tick(time.ticks_ms())
             usb.flush(config.TX_BYTES_PER_TICK)
             time.sleep_ms(config.LOOP_SLEEP_MS)
     finally:
+        buzzer.close()
         reader.close()
         if hasattr(keypad, "close"):
             keypad.close()

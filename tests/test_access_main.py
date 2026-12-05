@@ -2,7 +2,7 @@
 import types
 import unittest
 from unittest.mock import patch
-from gateway import config, main, protocol, router, mock_nodes, access, access_reader
+from gateway import config, main, protocol, router, mock_nodes, access, access_reader, buzzer
 
 
 class MainAccessTests(unittest.TestCase):
@@ -11,6 +11,8 @@ class MainAccessTests(unittest.TestCase):
         frames = []
         reads = []
         closed = []
+        sounds = []
+        sound_ticks = []
         clock = types.SimpleNamespace(ticks_ms=lambda: now[0], ticks_diff=lambda a,b:a-b)
         def sleep_ms(_):
             now[0] += 100
@@ -51,10 +53,21 @@ class MainAccessTests(unittest.TestCase):
                 return {'keypad':'ready','key':key,'cancel':False}
             def close(self):
                 closed.append('keypad')
+        class Sound(buzzer.Buzzer):
+            def play(self, kind, t):
+                sounds.append((kind, t))
+                return super().play(kind, t)
+            def tick(self, t):
+                sound_ticks.append(t)
+                super().tick(t)
+            def close(self):
+                closed.append('buzzer')
+                super().close()
         modules = {'time':clock, 'config':cfg, 'protocol':protocol,
                    'router':router, 'mock_nodes':mock_nodes, 'access':access,
                    'access_reader':types.SimpleNamespace(AccessReader=Reader),
                    'keypad':types.SimpleNamespace(KeypadReader=Keypad),
+                   'buzzer':types.SimpleNamespace(Buzzer=Sound),
                    'transport':types.SimpleNamespace(USBTransport=USB,UARTTransport=None)}
         with patch.dict('sys.modules', modules):
             with self.assertRaises(KeyboardInterrupt):
@@ -68,6 +81,9 @@ class MainAccessTests(unittest.TestCase):
         self.assertGreater(len(reads), 10)
         self.assertIn('reader', closed)
         self.assertIn('keypad', closed)
+        self.assertIn('buzzer', closed)
+        self.assertEqual(sounds, [('success',500)])
+        self.assertGreater(len(sound_ticks), 10)
 
 
 if __name__ == '__main__':

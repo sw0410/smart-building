@@ -18,7 +18,6 @@
 | `state` | B/C → A → 웹 | `{"type":"state","node":"JAZZ","seq":17,"level":24,"target":30,"phase":"fading"}` | 현재 PWM 밝기(`level`), 목표(`target`), 단계(`phase`) |
 | `input` (버튼) | B/C → A → 웹 | `{"type":"input","node":"GARDEN","event":"step"}` | 버튼 한 번. 웹이 다음 밝기를 정해 `set`을 보낸다 |
 | `input` (가변저항) | B/C → A → 웹 | `{"type":"input","node":"JAZZ","event":"dial","value":63}` | B10K 가변저항 위치 0~100. 웹이 그 값으로 `set`을 보낸다 |
-| `input` (기존 B RFID) | B → A → 웹 | `{"type":"input","node":"JAZZ","event":"tag","uid":"A1B2C3D4"}` | 이전 버전 호환 입력. A의 건물 인증을 해제하지 않음 |
 | `hello` | B/C → A → 웹 | `{"type":"hello","node":"GARDEN"}` | 부팅·연결 시작 알림. 웹은 이전 대기 명령을 버리고 새 `state`를 기다린다 |
 | `link` | A → 웹 | `{"type":"link","node":"JAZZ","status":"offline","source":"UART"}` | A가 본 구역 연결 상태. 1초마다. `status`: `online`/`offline`(3초 무수신), `source`: `UART`(실물) / `MOCK`(A 안의 모의 노드) |
 
@@ -40,16 +39,9 @@
 - **부팅할 때 위치는 보내지 않는다.** (켜자마자 밝기가 바뀌지 않게. 돌리는 순간 가변저항 위치가 이긴다)
 - 보드는 가변저항 값을 직접 적용하지 않는다. 웹이 보낸 `set`으로만 밝기가 바뀐다.
 
-### RFID `tag` 보내는 규칙 (`nodes/common/rfid.py`)
-
-- 보드별 설정: B는 `RFID_CS = 13` 등 SPI1 핀 (`nodes/B/WIRING.md`), 리더기를 안 단 보드는 `RFID_CS = None`.
-- 0.1초마다 확인. 태그를 대면 **한 번만** 보낸다. 대고 있는 동안은 다시 보내지 않는다.
-- 1.5초 이상 떨어졌다가 다시 대면 새로 찍은 것으로 본다.
-- 리더기 오류가 나도 보드는 멈추지 않는다.
-
 ### A의 건물 전체 카드·PIN 인증 (2026-12-05)
 
-RC522 리더기는 A로 이동한다. B의 리더기를 뗐다면 `nodes/B/config.py`에서 `RFID_CS = None`. 기존 `set/state/input` 형식과 UART 핀은 유지한다.
+RC522와 7선 키패드는 A에만 연결한다. B/C의 RFID 소스·설정·태그 전송은 제거했다. A도 B/C의 `input/tag`를 거부한다. 조명 `set/state/input(step·dial)` 형식과 UART 핀은 유지한다.
 
 A → 웹: `{"type":"access","node":"A","required":true,"status":"locked","reason":"startup","remaining_ms":0,"reader":"ready"}`
 
@@ -77,6 +69,13 @@ A → 웹: `{"type":"access","node":"A","required":true,"status":"locked","reaso
 - PIN 3회 실패 시 PIN만 30초 제한. 카드 인증은 가능. 입력 9자리 이상은 앞 8자리로 잘라 인증하지 않고 실패로 처리.
 - 한 방법이 고장 나도 다른 정상 방법으로 해제할 수 있다. 현재 세션을 연 방법이 고장 나면 잠근다.
 - 모의/리허설 웹에만 가짜 키패드를 표시한다. 실제 모드 웹은 PIN 입력창 없이 실물 입력 상태만 표시한다.
+
+### A의 인증 결과 부저
+
+- A의 로컬 인증 결과 콜백으로만 재생한다. USB나 B/C에서 부저 재생 명령을 보내는 API는 없다.
+- 등록 카드/PIN 성공은 성공음, 새 미등록 카드/틀린 PIN 확인은 경고음이다. 주기 access 보고·단순 숫자 입력·재잠금·만료는 재생하지 않는다.
+- 소리는 tick 기반으로 처리해 UART·키패드 처리를 막지 않는다. 새 결과가 이전 소리를 대체하며 대기열을 만들지 않는다.
+- `BUZZER_ENABLED=False`가 기본이며 부품 확인 후 켠다. PASSIVE는 상승3음/경고3회, ACTIVE는 성공2회/경고3회. GP16(물리21)을 사용한다.
 
 ## 지킬 규칙
 
