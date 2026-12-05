@@ -33,7 +33,11 @@ if (isRehearsal) {
   $('mode').textContent = '모의 장치';
   $('mode').className = 'tag pend';
   $('connect').hidden = true;
-  $('linkState').textContent = '가상 보드로 동작 중 (실제 보드와 연결되지 않음)';
+  link.onStatus = state => {
+    $('linkState').textContent = state === 'connected'
+      ? '모의 A와 연결됨 · 실물 인증 아님' : '모의 A USB 연결 끊김';
+  };
+  link.onStatus('connected');
 } else {
   link = createSerialLink();
   $('boards').hidden = true;
@@ -50,11 +54,12 @@ if (isRehearsal) {
 
 // 음악: 브라우저 규칙상 버튼을 눌러야 소리가 난다
 const audio = createAudio();
+const control = startControl({ link, view, audio });
 $('sound').addEventListener('click', async () => {
-  const on = await audio.toggle();
-  $('sound').textContent = on ? '소리 끄기' : '소리 켜기';
-  $('sound').classList.toggle('on', on);
+  if (!control.canOperate()) return;
+  await audio.toggle();
+  if (!control.canOperate()) audio.setAccess(false);
+  $('sound').textContent = audio.on ? '소리 끄기' : '소리 켜기';
+  $('sound').classList.toggle('on', audio.on);
 });
 window.audio = audio;   // 시험용
-
-startControl({ link, view, audio });

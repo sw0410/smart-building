@@ -24,6 +24,8 @@ _pins = {}
 _adc = {}
 usb_rx = bytearray()          # A의 USB로 들어온 바이트 (boot.py의 가짜 stdin이 읽음)
 _tag = [None]                 # 지금 리더기에 대고 있는 태그 번호 (가짜 mfrc522가 읽음)
+_key_pairs = []               # passive keypad switches, each joins two GPIOs
+_modes, _outputs = {}, {}
 
 
 def send(obj):
@@ -37,7 +39,7 @@ def send(obj):
 
 def pump():
     """허브에서 온 것을 모두 읽어 상태에 반영 (기다리지 않음)."""
-    global _buf
+    global _buf, _key_pairs
     while True:
         try:
             chunk = _sock.recv(65536)
@@ -62,6 +64,8 @@ def pump():
             usb_rx.extend(m["data"].encode("latin-1"))
         elif t == "tag":
             _tag[0] = m["uid"]
+        elif t == "keypad":
+            _key_pairs = m["pairs"]
 
 
 def current_tag():
@@ -81,9 +85,30 @@ class Pin:
 
     def __init__(self, pin, *args, **kwargs):
         self.pin = _pin_no(pin)
+        self.init(*args, **kwargs)
+
+    def init(self, mode=None, pull=None, value=None):
+        if mode is not None:
+            _modes[self.pin] = mode
+        if value is not None:
+            _outputs[self.pin] = value
 
     def value(self, v=None):
         pump()
+        if v is not None:
+            _outputs[self.pin] = v
+            return
+        if ROLE == "A":
+            connected = {self.pin}
+            changed = True
+            while changed:
+                changed = False
+                for pair in _key_pairs:
+                    if connected.intersection(pair) and not set(pair) <= connected:
+                        connected.update(pair)
+                        changed = True
+            if any(_modes.get(p) == self.OUT and _outputs.get(p, 1) == 0 for p in connected):
+                return 0
         return _pins.get(self.pin, 1)
 
 

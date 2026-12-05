@@ -16,6 +16,10 @@ class MFRC522:
     def init(self):
         pass
 
+    def _rreg(self, register):
+        # VersionReg is used by A to distinguish absent cards from a dead reader.
+        return 0x92 if register == 0x37 else 0
+
     def request(self, mode):
         return (self.OK, 0x10) if machine.current_tag() else (self.ERR, 0)
 

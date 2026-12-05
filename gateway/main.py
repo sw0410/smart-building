@@ -6,6 +6,9 @@ def run():
     import config
     from protocol import NODES
     from router import Router
+    from access import AccessController
+    from access_reader import AccessReader
+    from keypad import KeypadReader
     from mock_nodes import MockNodes
     from transport import USBTransport, UARTTransport
 
@@ -31,13 +34,36 @@ def run():
             return mock.send(node, message, time.ticks_ms())
         return ports[node].send(message)
 
+    access = AccessController(usb.send,
+        allowed_uids=config.ACCESS_ALLOWED_UIDS,
+        timeout_ms=config.ACCESS_TIMEOUT_MS, report_ms=config.ACCESS_REPORT_MS,
+        diff=time.ticks_diff, now_ms=time.ticks_ms, pin=config.ACCESS_PIN,
+        pin_retry_ms=config.ACCESS_PIN_RETRY_MS,
+        pin_attempts=config.ACCESS_PIN_ATTEMPTS)
+    reader = AccessReader(config, diff=time.ticks_diff)
+    keypad = KeypadReader(config, diff=time.ticks_diff)
     router = Router(send_node, usb.send, config.NODE_MODE, config.OFFLINE_MS,
-                    config.LINK_INTERVAL_MS, time.ticks_diff)
+                    config.LINK_INTERVAL_MS, time.ticks_diff, access=access)
+    access.tick(time.ticks_ms())
+    usb.flush(config.MAX_LINE_BYTES)  # Start the boot-locked report before later updates.
     last_button = time.ticks_ms()
     try:
         while True:
+            observation = reader.poll(time.ticks_ms())
+            now = time.ticks_ms()  # A hardware poll may take measurable time.
+            access.set_reader(observation['reader'], now)
+            if observation['uid'] is not None:
+                access.on_uid(observation['uid'], now, observation['new_tap'])
+            keys = keypad.poll(time.ticks_ms())
+            now = time.ticks_ms()
+            access.set_keypad(keys['keypad'], now)
+            if keys['cancel']:
+                access.cancel_pin(now)
+            elif keys['key'] is not None:
+                access.on_key(keys['key'], now)
+            access.tick(time.ticks_ms())
             for message in usb.read_messages(config.RX_BYTES_PER_TICK):
-                router.route_command(message)
+                router.route_command(message, time.ticks_ms())
             now = time.ticks_ms()
             if mock is not None:
                 interval = config.MOCK_BUTTON_INTERVAL_MS
@@ -54,6 +80,9 @@ def run():
             usb.flush(config.TX_BYTES_PER_TICK)
             time.sleep_ms(config.LOOP_SLEEP_MS)
     finally:
+        reader.close()
+        if hasattr(keypad, "close"):
+            keypad.close()
         for port in ports.values():
             port.close()
 

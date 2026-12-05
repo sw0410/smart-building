@@ -8,7 +8,7 @@ const FILES = { JAZZ: 'audio/jazz.mp3', GARDEN: 'audio/garden.mp3' };
 
 export function createAudio() {
   let ctx = null, master = null, analyser = null, noise = null, timer = null;
-  let on = false;
+  let on = false, accessAllowed = false, toggling = false;
   const zones = {};                               // id → { gain, want, engine }
 
   const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -143,25 +143,41 @@ export function createAudio() {
   function applyVolume(id) {
     const z = zones[id];
     if (!z?.gain) return;
-    z.gain.gain.setTargetAtTime(on ? z.want : 0, ctx.currentTime, 0.35);   // 0.35초 정도로 부드럽게
+    if (!accessAllowed) {
+      z.gain.gain.cancelScheduledValues(ctx.currentTime);
+      z.gain.gain.setValueAtTime(0, ctx.currentTime);
+    } else z.gain.gain.setTargetAtTime(on ? z.want : 0, ctx.currentTime, 0.35);   // 0.35초 정도로 부드럽게
   }
 
   return {
     get on() { return on; },
-    async toggle() {
-      if (!ctx) await build();
-      on = !on;
-      if (on) {
-        await ctx.resume();
-        timer = setInterval(() => {
-          const until = ctx.currentTime + 0.2;
-          for (const z of Object.values(zones)) z.engine?.schedule(until);   // 늘 박자를 이어 가고, 들릴지는 볼륨이 정함
-        }, 30);
-      } else {
-        clearInterval(timer);
-      }
+    setAccess(allowed) {
+      accessAllowed = allowed === true;
+      if (!accessAllowed) { on = false; clearInterval(timer); timer = null; }
       for (const id of Object.keys(zones)) applyVolume(id);
-      return on;
+    },
+    async toggle() {
+      if (!accessAllowed || toggling) return on;
+      toggling = true;
+      try {
+        if (!ctx) await build();
+        if (!accessAllowed) return false; // 음악 파일을 읽는 동안 잠겼을 수 있다.
+        on = !on;
+        if (on) {
+          await ctx.resume();
+          if (!accessAllowed) { on = false; return false; }
+          timer = setInterval(() => {
+            const until = ctx.currentTime + 0.2;
+            for (const z of Object.values(zones)) z.engine?.schedule(until);
+          }, 30);
+        } else {
+          clearInterval(timer); timer = null;
+        }
+        for (const id of Object.keys(zones)) applyVolume(id);
+        return on;
+      } finally {
+        toggling = false;
+      }
     },
     // control.js가 구역 모습이 바뀔 때마다 부른다. 실물은 보드가 보고한 실제 밝기.
     setZone(id, { level, online }) {

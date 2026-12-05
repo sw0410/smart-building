@@ -3,20 +3,44 @@
 // serial.js와 똑같은 모양의 link { send(line), onLine } 를 돌려주므로 control.js는 둘을 구분하지 않는다.
 import { log } from './log.js';
 import { makeReaderPanel } from './reader_panel.js';
+import { createMockAccess } from './mock_access.js';
 
 export function createMockLink(container) {
   const $ = (id) => document.getElementById(id);
+  let connected = true;
+  const access = createMockAccess(message => {
+    if (connected) link.onLine?.(JSON.stringify(message));
+  });
   const link = {
-    onLine: null,
-    // 웹 → 보드: node를 보고 맞는 가상 보드로 (실제로는 A가 UART0/UART1로 나눔)
+    kind: 'mock', onLine: null, onStatus: null,
+    get connected() { return connected; },
+    connect() { connected = true; link.onStatus?.('connected'); },
+    disconnect() { connected = false; link.onStatus?.('disconnected'); },
     send(line) {
-      const b = boards[JSON.parse(line).node];
-      if (!b) { log('웹 → ?: ' + line + '  (보낼 보드 없음)', 'warn'); return; }
-      if (!b.connected) { log('웹 → 보드: ' + line + '  (선 빠짐, 전달 안 됨)', 'warn'); return; }
+      if (!connected) return;
+      let message; try { message = JSON.parse(line); } catch { return; }
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'access') {
+        if (message.action === 'lock') access.lock();
+        else if (message.action === 'status') access.status();
+        return; // 웹에서 unlock이나 PIN을 보내는 경로는 없다.
+      }
+      if (message.type !== 'set' || !access.allowed()) return;
+      const board = boards[message.node];
+      if (!board?.connected) { log('웹 → 보드: ' + line + '  (선 빠짐, 전달 안 됨)', 'warn'); return; }
       log('웹 → 보드: ' + line, 'to-board');
-      setTimeout(() => b.receive(line), b.delay);
+      setTimeout(() => board.receive(line), board.delay);
     },
   };
+  const aPanel = document.createElement('div');
+  aPanel.className = 'panel board';
+  aPanel.innerHTML = '<h3>모의 A · 중앙</h3><p>브라우저 안의 가상 인증</p><button class="a-plug">A USB 끊기</button>';
+  aPanel.querySelector('.a-plug').onclick = () => {
+    if (connected) link.disconnect(); else link.connect();
+    aPanel.querySelector('.a-plug').textContent = connected ? 'A USB 끊기' : 'A USB 연결';
+  };
+  container.appendChild(aPanel);
+  setInterval(() => access.status(), 1000);
 
   function makeBoard(id, keyName) {
     const el = document.createElement('div');
@@ -56,7 +80,7 @@ export function createMockLink(container) {
         this.print({ type: 'state', node: id, seq: this.lastSeq, level: this.level, target: this.target, phase });
       },
       pressButton() { this.print({ type: 'input', node: id, event: 'step' }); },
-      tag(uid = 'A1B2C3D4') { this.print({ type: 'input', node: id, event: 'tag', uid }); },   // RC522에 태그를 댐
+      tag(uid = 'A1B2C3D4') { this.print({ type: 'input', node: id, event: 'tag', uid }); }, // 구형 B 태그 무시 시험용
       // 가변저항(B10K): 실제 보드에선 ADC 0~65535를 0~100으로 바꾼 값
       turnTo(v) {
         this.knob = Math.max(0, Math.min(100, Math.round(v)));
@@ -75,9 +99,9 @@ export function createMockLink(container) {
       },
       print(obj) {
         if (!this.connected) return;
-        this.heardByA = performance.now();
+        if (obj.type === 'state') this.heardByA = performance.now();
         const line = JSON.stringify(obj);
-        setTimeout(() => link.onLine?.(line), 80);
+        setTimeout(() => { if (connected) link.onLine?.(line); }, 80);
       },
     };
     // 가변저항 돌리기: 드래그(원을 따라) 또는 마우스 휠
@@ -115,15 +139,15 @@ export function createMockLink(container) {
       if (now - lastLink >= 1000) {
         lastLink = now;
         const status = now - b.heardByA < 3000 ? 'online' : 'offline';
-        setTimeout(() => link.onLine?.(JSON.stringify({ type: 'link', node: id, status, source: 'UART' })), 80);
+        setTimeout(() => { if (connected) link.onLine?.(JSON.stringify({ type: 'link', node: id, status, source: 'MOCK' })); }, 80);
       }
     }, 20);
     return b;
   }
 
   const boards = { JAZZ: makeBoard('JAZZ', '스페이스'), GARDEN: makeBoard('GARDEN', 'G 키') };
-  window.mock = boards;   // 시험용: 콘솔에서 mock.JAZZ.turnTo(80) 처럼 돌려 볼 수 있음
-  makeReaderPanel(container, 'JAZZ', (uid) => boards.JAZZ.tag(uid));   // 리더기는 B(JAZZ) 보드에 하나
+  window.mock = { ...boards, A: { tap: uid => access.tap(uid), key: key => access.key(key), link } };   // 시험용: 콘솔에서 mock.JAZZ.turnTo(80) 처럼 돌려 볼 수 있음
+  makeReaderPanel(container, uid => access.tap(uid), 'mock', key => access.key(key));
 
   addEventListener('keydown', (e) => {
     if (e.repeat || e.target.tagName === 'INPUT') return;

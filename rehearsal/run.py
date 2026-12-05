@@ -33,6 +33,11 @@ HERE = os.path.join(ROOT, "rehearsal")
 NODES = ("JAZZ", "GARDEN")
 A_UART_OF = {"JAZZ": 0, "GARDEN": 1}            # gateway/config.py: UART_JAZZ_ID=0, UART_GARDEN_ID=1
 NODE_OF_A_UART = {v: k for k, v in A_UART_OF.items()}
+KEYPAD_PINS = (2, 3, 6, 7, 8, 14, 15)
+KEYPAD_KEYS = "123456789*0#"
+# Only the rehearsal has this known virtual connector order. Real units calibrate.
+KEYPAD_MAP = {key: [KEYPAD_PINS[i // 3], KEYPAD_PINS[4 + i % 3]]
+              for i, key in enumerate(KEYPAD_KEYS)}
 
 
 def set_value(text, key, value):
@@ -50,7 +55,12 @@ def build_boards(tmp, garden_dial):
         if f.endswith(".py") and f != "__init__.py":
             shutil.copy(os.path.join(ROOT, "gateway", f), a)
     cfg = open(os.path.join(a, "config.py"), newline="").read()
-    open(os.path.join(a, "config.py"), "w", newline="").write(set_value(cfg, "NODE_MODE", '"UART"'))
+    cfg = set_value(cfg, "NODE_MODE", '"UART"')
+    # This UID belongs only to the on-screen fake keychain, never to the real kit.
+    cfg = set_value(cfg, "ACCESS_ALLOWED_UIDS", '("A1B2C3D4",)')
+    open(os.path.join(a, "config.py"), "w", newline="").write(cfg)
+    with open(os.path.join(a, "keypad_map.json"), "w") as f:
+        json.dump({"version": 1, "pins": KEYPAD_PINS, "keys": KEYPAD_MAP}, f)
     dirs["A"] = a
     for node, sub in (("JAZZ", "B"), ("GARDEN", "C")):
         d = os.path.join(tmp, node); os.makedirs(d)
@@ -59,6 +69,7 @@ def build_boards(tmp, garden_dial):
                 shutil.copy(os.path.join(ROOT, "nodes", "common", f), d)
         cfg = open(os.path.join(ROOT, "nodes", sub, "config.py"), newline="").read()
         cfg = set_value(cfg, "LINK_MODE", '"UART_RUN"')
+        cfg = set_value(cfg, "RFID_CS", "None")  # the single reader now belongs to A
         if node == "GARDEN" and garden_dial:
             cfg = set_value(cfg, "DIAL_PIN", "26")
         open(os.path.join(d, "config.py"), "w", newline="").write(cfg)
@@ -80,6 +91,7 @@ class Hub:
         self.led = {n: 0 for n in NODES}
         self.clients = set()
         self.usb_buf = b""
+        self.key_release = None
 
     # ───── 웹 쪽 ─────
     async def broadcast(self, obj):
@@ -94,7 +106,7 @@ class Hub:
         return {"kind": "boards", "boards": {n: {"dial": self.info[n]["dial"] is not None,
                 "rfid": self.info[n]["rfid"] is not None, "wire": self.wire[n],
                 "alive": n in self.boards, "led": self.led[n], "knob": self.dial[n]} for n in NODES},
-                "a_alive": "A" in self.boards}
+                "a_alive": "A" in self.boards, "a_reader": True, "a_keypad": True}
 
     async def ws_handler(self, ws):
         self.clients.add(ws)
@@ -115,12 +127,18 @@ class Hub:
                     self.wire[m["node"]] = bool(m["connected"])
                     print(f"[리허설] {m['node']} UART 선 {'연결' if self.wire[m['node']] else '끊음'}")
                     await self.broadcast(self.boards_msg())
-                elif k == "tag" and m["node"] in NODES and self.info[m["node"]]["rfid"] is not None:
+                elif k == "tag" and m.get("node") == "A":
                     uid = str(m["uid"]).upper()
-                    if re.fullmatch(r"[0-9A-F]{8,20}", uid):       # 0.5초 대고 있다가 뗌
-                        await self.to_board(m["node"], {"t": "tag", "uid": uid})
-                        asyncio.get_running_loop().call_later(0.5, lambda n=m["node"]: asyncio.ensure_future(
-                            self.to_board(n, {"t": "tag", "uid": None})))
+                    if re.fullmatch(r"[0-9A-F]{8,20}", uid) and len(uid) % 2 == 0:
+                        await self.to_board("A", {"t": "tag", "uid": uid})
+                        asyncio.get_running_loop().call_later(0.5, lambda: asyncio.ensure_future(
+                            self.to_board("A", {"t": "tag", "uid": None})))
+                elif k == "key" and m.get("key") in KEYPAD_MAP:
+                    if self.key_release is not None:
+                        self.key_release.cancel()
+                    await self.to_board("A", {"t": "keypad", "pairs": [KEYPAD_MAP[m["key"]]]})
+                    self.key_release = asyncio.get_running_loop().call_later(.15,
+                        lambda: asyncio.ensure_future(self.to_board("A", {"t": "keypad", "pairs": []})))
                 elif k == "reboot" and m["role"] in ("A",) + NODES:
                     await self.restart(m["role"])
         finally:

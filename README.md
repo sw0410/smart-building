@@ -2,7 +2,9 @@
 
 3D 웹에서 건물 조명을 관제하고, 재즈바(B 보드)·옥상 정원(C 보드)의 실물 LED와 연동하는 프로젝트.
 
-**바로 보기 (설치 없이, 모의 모드):** https://sw0410.github.io/smart-building/web/?mock=1
+**A 카드·키패드 인증 추가 버전:** [배선·등록·웹 실행 안내](docs/A_RFID_인계.md). 이 변경을 main에 병합하기 전에는 아래 공개 웹 대신 이 버전의 로컬 웹을 사용합니다.
+
+**기존 공개 웹 (main 배포):** https://sw0410.github.io/smart-building/web/?mock=1
 
 ```
 웹(3D 관제) ⇄ USB ⇄ A 보드(중앙) ⇄ UART0 ⇄ B 보드 · JAZZ (재즈바)
@@ -21,13 +23,12 @@
    ```
    `python`이 없다고 나오면 Windows는 `py -m http.server 8000`, Mac은 `python3 -m http.server 8000`
 4. Chrome 또는 Edge에서 **http://localhost:8000/?mock=1** 열기
-5. 해 보기
+5. 먼저 모의 A 리더기의 **열쇠고리 찍기(T)**로 건물 조작을 해제한 뒤 해 보기
    - 오른쪽 가상 보드의 **버튼(스페이스 키)** → 1층 재즈바가 한 단계씩 밝아짐
    - **동그란 손잡이(가변저항)**를 드래그 → 원하는 밝기로 서서히 바뀜
    - 3D에서 방을 클릭하거나 아래 칩을 눌러 선택 → 조작판으로 밝기 조절
    - **선 뽑기** → 3초 뒤 그 구역이 회색 "확인 불가"
-   - 아래 **RFID 리더기** 카드에서 **열쇠고리 찍기(T)** → 화면에서 고른 구역(재즈바 또는 옥상 정원)의 문이 열림.
-     카드에 "→ 옥상 정원 문이 열림"처럼 미리 보여 줌. 처음엔 둘 다 잠겨 있어서 그 구역 보드의 버튼·가변저항이 무시됨, 60초 뒤 다시 잠김
+   - 아래 **RFID 리더기** 카드에서 **열쇠고리 찍기(T)** → 건물 전체 조작이 5분간 열림. 다시 찍으면 잠김. 미등록 태그 버튼은 거부 확인용
    - 위쪽 **소리 켜기** → 재즈바·정원 조명이 켜진 만큼 음악이 들림
 
 터미널 창은 보는 동안 켜 둔다 (닫으면 서버도 꺼짐). 끄려면 터미널에서 `Ctrl + C`.
@@ -96,10 +97,11 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 
 | 보드 | 넣을 파일 | 개수 | 설정 |
 |---|---|---|---|
-| **A (중앙)** | `gateway/`의 `main.py` `config.py` `protocol.py` `router.py` `mock_nodes.py` `transport.py` | 6 | `config.py`의 `NODE_MODE`: 혼자 시험 `"MOCK"` → 통합 `"UART"` |
+| **A (중앙)** | `gateway/`의 `main.py` `config.py` `protocol.py` `router.py` `mock_nodes.py` `transport.py` `access.py` `access_reader.py` `keypad.py` `mfrc522.py` | 10 | `config.py`의 `NODE_MODE`: 혼자 시험 `"MOCK"` → 통합 `"UART"` |
 | **B (재즈바)** | `nodes/common/`의 `main.py` `node_runtime.py` `io_devices.py` `transport.py` `rfid.py` `mfrc522.py` + `nodes/B/config.py` | 7 | `LINK_MODE`: 혼자 시험 `"USB_TEST"` → 통합 `"UART_RUN"` |
 | **C (정원)** | `nodes/common/`의 같은 6개 + `nodes/C/config.py` | 7 | `LINK_MODE`: 혼자 시험 `"USB_TEST"` → 통합 `"UART_RUN"` |
 
+- RC522는 이제 A에 연결한다. B에서 리더기를 뗐다면 B의 `RFID_CS = None`. A의 `ACCESS_ALLOWED_UIDS`에 실제 열쇠고리 번호를 등록한다.
 - B와 C는 공통 파일이 같고 **`config.py`만 다르다.** 보드에는 이름 그대로 `config.py`로 저장한다.
 - C에도 같은 6개를 넣는다. `rfid.py`는 **꼭 필요**(없으면 시작할 때 오류), `mfrc522.py`는 C에선 안 쓰지만 B와 똑같이 맞춰 두면 헷갈리지 않는다.
 - A는 `tools/upload_gateway.py --port 포트 --mode MOCK|UART`로 올려도 된다 (기존 파일 백업 후 업로드).
@@ -119,7 +121,7 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 | `serial.js` | 실제 연결 (Web Serial, 줄 단위로 모으기) |
 | `mock.js` | 가상 보드 (펌웨어 동작 흉내) |
 | `rehearsal.js` | 리허설 허브 연결 + 가짜 하드웨어 패널 |
-| `reader_panel.js` | 모의·리허설용 RFID 리더기 카드 (어느 문이 열릴지 미리 표시) |
+| `reader_panel.js` | 모의·리허설용 A 카드 인증 리더기 |
 | `audio.js` | 재즈바·정원 음악 (브라우저 합성음, `web/audio/jazz.mp3` 등이 있으면 그 파일) |
 | `log.js` | 아래 기록창 |
 
@@ -132,6 +134,7 @@ Three.js는 `web/lib/`에 들어 있어서 인터넷 없이도 뜬다.
 - [ ] A 보드 USB 연결 → "A 보드 연결" 버튼 → 포트 선택
 - [ ] B/C 보드 `LINK_MODE = "UART_RUN"`, UART 배선, **GND 공통**, (+) 전원 레일은 서로 연결하지 않기
 - [ ] 재즈바·정원이 "연결됨"이 되는지 (1초 안에)
+- [ ] A의 등록 열쇠고리 → 건물 조작 해제, 미등록 태그/다시 잠금은 차단
 - [ ] 버튼 → 웹에 input 도착 → set 회신 → LED와 3D 같이 밝아짐
 - [ ] JAZZ 명령이 GARDEN을 바꾸지 않는지
 - [ ] 한 보드의 TX/RX만 빼서 "확인 불가" 표시, 다시 꽂으면 복구

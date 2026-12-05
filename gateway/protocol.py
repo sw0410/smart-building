@@ -24,6 +24,13 @@ def valid_set(message):
             and integer(message.get("level"), 0, 100))
 
 
+def valid_access_command(message):
+    # Host commands cannot provide credentials or spoof an access-state frame.
+    return (isinstance(message, dict) and set(message) == {'type', 'action'}
+            and message.get('type') == 'access'
+            and message.get('action') in ('lock', 'status'))
+
+
 def valid_node_message(message, node):
     if not isinstance(message, dict) or node not in NODES or message.get("node") != node:
         return False

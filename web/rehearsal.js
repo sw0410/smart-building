@@ -8,6 +8,8 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
   let ws = null;
   const panels = {};
   const link = {
+    kind: 'rehearsal',
+    get connected() { return ws?.readyState === 1; },
     onLine: null,
     onStatus: null,
     send(line) {
@@ -18,7 +20,7 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
   };
   const hw = (obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 
-  // A 보드 칸 (재부팅만)
+  // A 보드: 중앙 통신과 전역 RFID 인증
   const aPanel = document.createElement('div');
   aPanel.className = 'panel board';
   aPanel.innerHTML = `<h3>리허설 · A (중앙)</h3><p class="alive">-</p><button class="reboot">A 재부팅</button>`;
@@ -73,8 +75,6 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
       if (!panels[id]) {
         panels[id] = makePanel(id, keys[id] || id, b.dial, b.rfid);
         if (b.dial) panels[id].setKnob(Math.round(b.knob * 100));
-        // RC522에 태그를 잠깐 댔다 뗌 (판단은 펌웨어 rfid.py → A → 웹). 리더기 패널은 따로
-        if (b.rfid && !readerMade) { readerMade = true; readerBoard = id; }
       }
       const p = panels[id];
       p.q('.plug').textContent = b.wire ? '선 뽑기' : '선 꽂기';
@@ -83,12 +83,13 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
       setLed(id, b.led);
     }
     aPanel.querySelector('.alive').textContent = m.a_alive ? 'A 동작 중' : 'A 꺼짐 (재부팅 중)';
-    if (readerBoard && !readerShown) {
+    if (m.a_reader && !readerShown) {
       readerShown = true;
-      makeReaderPanel(container, readerBoard, (uid) => hw({ kind: 'tag', node: readerBoard, uid }));
+      makeReaderPanel(container, uid => hw({ kind: 'tag', node: 'A', uid }), 'rehearsal',
+        key => hw({ kind: 'key', key }));
     }
   }
-  let readerMade = false, readerShown = false, readerBoard = null;
+  let readerShown = false;
   function setLed(id, level) {
     const p = panels[id]; if (!p) return;
     p.q('.lv').textContent = level;
@@ -100,7 +101,8 @@ export function createRehearsalLink(container, url = 'ws://localhost:8770') {
     ws.onopen = () => { log('리허설 허브 연결됨 (' + url + ')', 'note'); link.onStatus?.('connected'); };
     ws.onclose = () => { link.onStatus?.('disconnected'); setTimeout(connect, 2000); };
     ws.onmessage = (ev) => {
-      const m = JSON.parse(ev.data);
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (!m || typeof m !== 'object') return;
       if (m.kind === 'line') link.onLine?.(m.line);
       else if (m.kind === 'led') setLed(m.node, m.level);
       else if (m.kind === 'boards') showBoards(m);

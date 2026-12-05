@@ -11,7 +11,7 @@ def elapsed(now, before):
 
 class Router:
     def __init__(self, send_node, send_host, mode="MOCK", timeout_ms=3000,
-                 link_interval_ms=1000, diff=elapsed):
+                 link_interval_ms=1000, diff=elapsed, access=None):
         if mode not in ("MOCK", "UART"):
             raise ValueError("NODE_MODE must be MOCK or UART")
         self.send_node = send_node
@@ -20,6 +20,7 @@ class Router:
         self.timeout_ms = timeout_ms
         self.link_interval_ms = link_interval_ms
         self.diff = diff
+        self.access = access
         self.last_state = {node: None for node in NODES}
         self.online = {node: False for node in NODES}
         self.last_link = {node: None for node in NODES}
@@ -33,7 +34,15 @@ class Router:
         self.last_link[node] = now
 
     def route_command(self, message, now=None):
+        if isinstance(message, dict) and message.get('type') == 'access':
+            if self.access is not None and self.access.handle_command(message, now):
+                return True
+            self.rejected += 1
+            return False
         if not valid_set(message):
+            self.rejected += 1
+            return False
+        if self.access is not None and not self.access.can_control(now):
             self.rejected += 1
             return False
         # No saved command queue, no seq rewrite and no offline replay.
@@ -51,6 +60,12 @@ class Router:
         if not valid_node_message(message, node):
             self.rejected += 1
             return False
+        if (self.access is not None and message['type'] == 'input'
+                and message['event'] in ('step', 'dial')
+                and not self.access.can_control(now)):
+            self.rejected += 1
+            return False
+        # B/C tag telemetry is never passed to the A authentication policy.
         if message["type"] == "state":
             self.last_state[node] = now
             if not self.online[node]:
@@ -60,6 +75,8 @@ class Router:
         return True
 
     def check_timeout(self, now):
+        if self.access is not None:
+            self.access.tick(now)
         for node in NODES:
             last = self.last_state[node]
             if self.online[node] and (last is None or self.diff(now, last) >= self.timeout_ms):

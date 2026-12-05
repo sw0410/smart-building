@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Back up the A firmware files, upload the six modules, then hard-reset A."""
+"""Back up the A firmware files, upload the gateway and RFID modules, then reset A."""
 import argparse
 from datetime import datetime
 import importlib.util
@@ -11,7 +11,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ("config.py", "protocol.py", "router.py", "mock_nodes.py", "transport.py", "main.py")
+FILES = ("config.py", "protocol.py", "router.py", "mock_nodes.py", "transport.py",
+         "access.py", "access_reader.py", "keypad.py", "mfrc522.py", "mfrc522-LICENSE.txt", "main.py")
 
 
 def main():
