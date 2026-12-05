@@ -1,8 +1,8 @@
 # 승우 PC에서 A·B·C 연결하고 시험하기
 
-**최신 `main`의 코드·웹을 함께 사용합니다.** A=중앙 통신+카드/PIN+부저, B=재즈바 조명·버튼·다이얼, C=정원 조명·버튼입니다. 카드 리더기는 A에만 연결합니다. 실제 문 모터는 없고 인증 성공 시 웹의 문이 열립니다.
+**최신 `main`의 코드·웹을 함께 사용합니다.** A=중앙 통신+카드/PIN, B=재즈바 조명·버튼·다이얼, C=정원 조명·버튼입니다. 카드 리더기는 A에만 연결합니다. 실제 문 모터는 없고 인증 성공 시 웹의 문이 열립니다.
 
-[A 배선 그림](A_WIRING.md) · [부저 조건·회로](A_BUZZER.md) · [B 배선](../nodes/B/WIRING.md) · [C 배선](../nodes/C/README.md)
+[A 배선 그림](A_WIRING.md) · [B 배선](../nodes/B/WIRING.md) · [C 배선](../nodes/C/README.md)
 
 ## 1. GitHub에서 최신 코드 받기
 
@@ -33,7 +33,7 @@ Thonny에서 해당 Pico의 **MicroPython (Raspberry Pi Pico)** 인터프리터�
 
 | 보드 | PC에서 가져올 파일 | 개수 |
 |---|---|---:|
-| A / 주현 | `gateway/`의 `main.py`, `config.py`, `protocol.py`, `router.py`, `mock_nodes.py`, `transport.py`, `access.py`, `access_reader.py`, `keypad.py`, `mfrc522.py`, `buzzer.py` | **11개 .py** |
+| A / 주현 | `gateway/`의 `main.py`, `config.py`, `protocol.py`, `router.py`, `mock_nodes.py`, `transport.py`, `access.py`, `access_reader.py`, `keypad.py`, `mfrc522.py` | **10개 .py** |
 | B / 승우 | `nodes/common/`의 `main.py`, `node_runtime.py`, `io_devices.py`, `transport.py` + `nodes/B/config.py` | **5개 .py** |
 | C / 인혜 | 위 공통 4개 + `nodes/C/config.py` | **5개 .py** |
 
@@ -41,6 +41,7 @@ Thonny에서 해당 Pico의 **MicroPython (Raspberry Pi Pico)** 인터프리터�
 - A 기본값은 `NODE_MODE="UART"`, B/C는 `LINK_MODE="UART_RUN"`으로 통합 준비되어 있습니다.
 - B의 다이얼을 아직 연결하지 않았다면 B에서 `DIAL_PIN=None`으로 설정합니다. 연결했으면 기본 `26`을 사용합니다. C 기본은 `None`입니다.
 - B/C 장치에 예전 `rfid.py`, `mfrc522.py`, `mfrc522-LICENSE.txt`가 남았다면 백업 후 해당 세 파일만 제거합니다. 새 런타임은 이 파일들을 사용하지 않습니다. **A의 mfrc522.py는 지우면 안 됩니다.**
+- 이전 버전의 A에 `buzzer.py`가 남았다면 삭제해도 됩니다. 새 `main.py`는 이 파일을 사용하지 않습니다.
 - A의 기존 `keypad_map.json`은 유지합니다. 새 키패드이거나 배선 순서가 달라졌으면 다음 학습을 다시 합니다.
 - `web`, `tools`, `rehearsal`, `tests`, 문서, `__init__.py`는 보드에 넣지 않습니다. RC522 드라이버 라이선스는 GitHub의 `gateway/mfrc522-LICENSE.txt`에 있습니다.
 
@@ -100,7 +101,7 @@ python tools/run_access_web.py
 6. B/JAZZ와 C/GARDEN 연결 상태가 뜨는지 확인합니다. A 모드가 `MOCK`면 실물 B/C 시험이 아닙니다.
 7. 카드 또는 실물 키패드로 해제한 뒤 조작합니다. 웹 새 연결은 다시 잠기는 것이 정상입니다.
 
-부저를 사용하려면 먼저 [부저 부품·회로 확인](A_BUZZER.md)을 마치고 A의 `BUZZER_ENABLED=True`와 맞는 `BUZZER_MODE`를 저장합니다. 기본값에서는 소리가 나지 않습니다. PC의 배경 음악 버튼은 이 부저와 별개입니다.
+부저는 사용하지 않습니다. 카드·PIN 인증 결과는 웹 화면으로 확인합니다. 기존 PC 배경 음악 기능은 유지합니다.
 
 ## 6. 실제 시연 시험표
 
@@ -108,12 +109,12 @@ python tools/run_access_web.py
 |---:|---|---|
 | 1 | 부팅·웹 연결 | 잠김, B/C 상태는 계속 수신 |
 | 2 | 잠긴 상태에서 웹 밝기·B/C 버튼·다이얼 | 조명 제어 불가 |
-| 3 | 등록 열쇠고리 태그 | 조작 해제, 3D 문 열림, 활성화한 A 부저 성공음 |
+| 3 | 등록 열쇠고리 태그 | 조작 해제, 3D 문 열림, 웹에 인증 성공 표시 |
 | 4 | 재즈바 50%, 정원 75% | 각각의 실제 LED와 해당 웹 구역만 변경, fading → done |
 | 5 | B 버튼과 B 다이얼 / C 버튼 | 해당 구역 밝기 변경, 다른 구역에 영향 없음 |
-| 6 | `*`로 잠금 → `1234#` 입력 | PIN 해제, A 성공음, 카드 없이도 제어 가능 |
-| 7 | `*`로 잠금 → `1111#` | 해제 안 됨, 활성화한 A 부저 경고음 |
-| 8 | 미등록 카드 | 잠김, 경고음. 카드를 계속 대고 있어도 반복 경고 없음 |
+| 6 | `*`로 잠금 → `1234#` 입력 | PIN 해제, 웹에 인증 성공 표시, 카드 없이도 제어 가능 |
+| 7 | `*`로 잠금 → `1111#` | 해제 안 됨, 웹에 잘못된 PIN 표시 |
+| 8 | 미등록 카드 | 잠김, 웹에 미등록 카드 표시 |
 | 9 | 잘못된 PIN 3회 | 30초 제한. 정상 카드 해제 가능 |
 | 10 | 같은 등록 카드 재태그 또는 ‘다시 잠금’ | 조작 잠김. 조명이 강제로 꺼지지는 않음 |
 | 11 | B USB 전원만 제거 | JAZZ 연결 끊김 표시, GARDEN은 유지. B 복구 시 다시 상태 확인 |
@@ -130,8 +131,7 @@ python tools/run_access_web.py
 | 다른 숫자가 입력됨 | 학습 뒤 선 순서를 바꿨는지 → 다시 학습 |
 | 카드 읽힘/해제 안 됨 | 실제 UID와 A의 허용목록 일치 여부 |
 | 카드 리더기 준비 안 됨 | 3.3V, SPI 핀, SDA=CS, RST, 헤더 납땜 |
-| 소리 없음 | 기본 부저 비활성, 회로/정격 확인 후 설정. 능동 부저는 음높이 멜로디 불가 |
 | A 포트 열기 실패 | Thonny 보드 연결 종료, 데이터 USB 케이블, A 포트 선택 |
 | UART_RUN에서 B/C Shell 조용함 | 정상: 상태 보고는 USB가 아니라 A로 전송됨 |
 
-실물 시험 결과는 이 표에 체크해서 공유합니다. 자동 리허설 통과가 실물 배선·부저 소리 확인을 의미하지는 않습니다.
+실물 시험 결과는 이 표에 체크해서 공유합니다. 자동 리허설 통과가 실물 배선·동작 확인을 의미하지는 않습니다.

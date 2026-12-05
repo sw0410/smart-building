@@ -14,7 +14,7 @@ python3 tools/node_console.py --simulate
 `python3 tools/node_console.py --list`.
 단일 B/C는 `--port 실제포트 --node JAZZ` 또는 `--node GARDEN`으로 USB_TEST합니다.
 
-`upload_gateway.py`는 지정한 A 포트의 덮어쓸 기존 파일을 백업한 뒤 11개 Python 파일과 드라이버 라이선스를 업로드합니다. 기본 모드는 UART입니다. PC의 gateway/config.py가 장치 설정을 덮으므로 UID·PIN·부저 설정을 원본에도 먼저 반영합니다. keypad_map.json은 보존합니다.
+`upload_gateway.py`는 지정한 A 포트의 덮어쓸 기존 파일을 백업한 뒤 10개 Python 파일과 드라이버 라이선스를 업로드합니다. 기본 모드는 UART입니다. PC의 gateway/config.py가 장치 설정을 덮으므로 UID·PIN 설정을 원본에도 먼저 반영합니다. keypad_map.json은 보존합니다.
 이 도구로 B/C에 A 코드를 올리지 마세요.
 
 [현재 세 보드 설치·시험 안내](../docs/ABC_SETUP.md)

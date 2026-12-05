@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("config.py", "protocol.py", "router.py", "mock_nodes.py", "transport.py",
-         "access.py", "access_reader.py", "keypad.py", "buzzer.py", "mfrc522.py", "mfrc522-LICENSE.txt", "main.py")
+         "access.py", "access_reader.py", "keypad.py", "mfrc522.py", "mfrc522-LICENSE.txt", "main.py")
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
         parser.error('Missing firmware files: ' + ', '.join(missing))
     print("Target: %s | NODE_MODE=%s | Pico A only" % (args.port, args.mode))
     print("Files: " + ", ".join(FILES))
-    print("config.py is replaced by the PC copy. Save your UID/PIN/buzzer settings there first; keypad_map.json is preserved.")
+    print("config.py is replaced by the PC copy. Save your UID/PIN settings there first; keypad_map.json is preserved.")
     if args.dry_run:
         print("DRY RUN: list board files -> back up matching files -> upload -> hard reset. No device opened.")
         return 0

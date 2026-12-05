@@ -2,10 +2,10 @@
 
 A는 USB로 웹과 연결하고 JAZZ는 UART0(GP0 TX/GP1 RX), GARDEN은 UART1(GP4 TX/GP5 RX), 115200 baud로 연결합니다. 기본 `NODE_MODE="UART"`는 실물 B/C 통합용입니다. 혼자 통신을 모의 시험할 때만 `MOCK`로 바꿉니다. 두 모드 모두 A의 인증을 통과해야 제어할 수 있습니다.
 
-Pico 루트에 다음 **Python 파일 11개**를 올립니다.
+Pico 루트에 다음 **Python 파일 10개**를 올립니다.
 
 - `main.py`, `config.py`, `protocol.py`, `router.py`, `mock_nodes.py`, `transport.py`
-- `access.py`, `access_reader.py`, `mfrc522.py`, `keypad.py`, `buzzer.py`
+- `access.py`, `access_reader.py`, `mfrc522.py`, `keypad.py`
 
 `mfrc522-LICENSE.txt`도 함께 보관합니다. `__init__.py`는 PC용이므로 보드에는 필요하지 않습니다. 키패드 사용 시 배선에 맞게 보정한 **`keypad_map.json`**을 Pico 루트에 추가합니다. 보정 도구 `tools/calibrate_keypad.py`를 PC의 Thonny에서 열고 **Pico의 MicroPython 인터프리터로 실행**합니다. 예시 맵을 실제 배선 확인 없이 복사하지 않습니다.
 
@@ -20,6 +20,4 @@ Pico 루트에 다음 **Python 파일 11개**를 올립니다.
 
 잠긴 상태에서는 웹 SET와 B/C 버튼·다이얼 입력을 차단하고 상태·연결 보고는 유지합니다. 잠금 자체가 이미 켜진 LED를 끄지는 않습니다. 과거 명령 재생은 없으며, `state.seq`의 초기 null/0과 `phase=fading/done`을 지원합니다. B/C 태그 이벤트는 거부합니다. 실제 카드·키패드·UART 배선은 실물에서 별도로 검증해야 합니다.
 
-[최신 배선표](../docs/A_WIRING.md) · [세 보드 설치·시험](../docs/ABC_SETUP.md) · [부저 회로·설정](../docs/A_BUZZER.md)
-
-부저 기본값은 `BUZZER_ENABLED=False`, `BUZZER_PIN=16`, `BUZZER_MODE="PASSIVE"`입니다. 부품 정격과 구동 회로 확인 후 활성화합니다. 수동은 성공 상승3음, 능동은 성공2회 짧은음, 거부는 경고3회입니다. 상태 보고로 반복 재생하지 않고 별도 대기 없이 인증 결과에만 반응합니다.
+[최신 배선표](../docs/A_WIRING.md) · [세 보드 설치·시험](../docs/ABC_SETUP.md)

@@ -50,10 +50,3 @@ RFID_HEALTH_MS = 1000
 # These pins do not overlap either UART or RC522 SPI1.
 KEYPAD_PINS = (2, 3, 6, 7, 8, 14, 15)
 KEYPAD_MAP_FILE = "keypad_map.json"
-
-# Keep disabled until the two-pin buzzer type/current and drive circuit are
-# confirmed. GP16 = physical pin 21. PASSIVE plays notes; ACTIVE pulses HIGH.
-BUZZER_ENABLED = False
-BUZZER_PIN = 16
-BUZZER_MODE = "PASSIVE"      # "PASSIVE" or high-trigger "ACTIVE"
-BUZZER_DUTY_U16 = 32768      # 50% PWM for PASSIVE; ignored by ACTIVE

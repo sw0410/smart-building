@@ -19,10 +19,8 @@ def clock_ms():
 class AccessController:
     def __init__(self, send_host, allowed_uids=(), timeout_ms=300000,
                  report_ms=1000, diff=elapsed, now_ms=None, pin='1234',
-                 pin_retry_ms=30000, pin_attempts=3, on_outcome=None):
+                 pin_retry_ms=30000, pin_attempts=3):
         self.send_host = send_host
-        self.on_outcome = on_outcome
-        self.outcome_errors = 0
         self.diff = diff
         self.clock = now_ms or clock_ms
         self.timeout_ms = timeout_ms if type(timeout_ms) is int and 0 < timeout_ms <= 300000 else 300000
@@ -79,15 +77,6 @@ class AccessController:
         self.send_host(self._message(now, reason))
         self._last_report = now
 
-    def _notify_outcome(self, outcome, now):
-        # Only explicit local authentication attempts reach this callback.
-        # Hardware feedback cannot alter or interrupt the authentication policy.
-        if self.on_outcome is not None:
-            try:
-                self.on_outcome(outcome, now)
-            except Exception:
-                self.outcome_errors += 1
-
     def _lock(self, reason, now, force=False):
         changed = self.status != 'locked' or self.reason != reason or self.method is not None or bool(self._pin_buffer)
         self.status, self.reason, self.method = 'locked', reason, None
@@ -102,7 +91,6 @@ class AccessController:
         self._granted_at = now
         self._clear_pin()
         self._emit(now)
-        self._notify_outcome('success', now)
 
     def tick(self, now=None):
         now = self._now(now)
@@ -175,14 +163,12 @@ class AccessController:
         if not self.allowed_uids:
             if uid_changed or new_tap:
                 self._lock('unconfigured', now, force=True)
-                self._notify_outcome('denied', now)
             return False
         if uid not in self.allowed_uids:
             # A newly observed unknown card locks once. Holding that card must
             # not continuously revoke a later successful independent PIN grant.
             if uid_changed or new_tap:
                 self._lock('unregistered', now, force=True)
-                self._notify_outcome('denied', now)
             return False
         if not new_tap:
             return False
@@ -222,14 +208,10 @@ class AccessController:
         if self._retry_remaining(now):
             self._clear_pin()
             self._emit(now, 'pin_locked_out')
-            if key == '#':
-                self._notify_outcome('denied', now)
             return False
         if self._pin is None:
             self._clear_pin()
             self._emit(now, 'pin_unconfigured')
-            if key == '#':
-                self._notify_outcome('denied', now)
             return False
         if key != '#':
             if len(self._pin_buffer) < 8:
@@ -255,7 +237,6 @@ class AccessController:
         else:
             self.reason = 'pin_invalid'
             self._emit(now)
-        self._notify_outcome('denied', now)
         return False
 
     def handle_command(self, message, now=None):

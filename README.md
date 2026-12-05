@@ -6,7 +6,6 @@ Pico 2 W 세 대와 3D 웹으로 조명을 제어합니다. **A에서 열쇠고�
 
 - **[주현 A 배선표 — 한 장 그림 + 상세 핀 번호](docs/A_WIRING.md)**
 - **[승우 PC에서 최신 코드 받기 → A/B/C 업로드 → 통합 시험](docs/ABC_SETUP.md)**
-- **[A 부저 회로·성공음·경고음 설정](docs/A_BUZZER.md)**
 - [B 재즈바 배선](nodes/B/WIRING.md) · [C 정원 배선](nodes/C/README.md)
 - [검증 결과](docs/A_ACCESS_검증_20261205.md)
 
@@ -17,14 +16,13 @@ Pico 2 W 세 대와 3D 웹으로 조명을 제어합니다. **A에서 열쇠고�
 ```text
 키트 열쇠고리 → RC522 ─┐
 7단자 숫자 키패드 ────┤
-                     A ── 부저 (해제/거부 알림)
 웹(승우 PC) ← USB →   A ← UART0 → B : 재즈바 LED·버튼·다이얼
                      A ← UART1 → C : 정원 LED·버튼
 ```
 
 | 담당 | 보드·폴더 | 맡는 기능 |
 |---|---|---|
-| 주현 / A | `gateway/`, `tools/` | USB/UART 중앙 통신, 카드·PIN 인증, 인증 부저 |
+| 주현 / A | `gateway/`, `tools/` | USB/UART 중앙 통신, 카드·PIN 인증 |
 | 승우 / B | `nodes/B/`, `web/` | 재즈바 LED·버튼·다이얼, 3D 관제 웹 |
 | 인혜 / C | `nodes/common/`, `nodes/C/` | B/C 공통 조명 펌웨어, 정원 LED·버튼 |
 
@@ -36,13 +34,13 @@ Pico 2 W 세 대와 3D 웹으로 조명을 제어합니다. **A에서 열쇠고�
 
 | 보드 | 파일 | 기본 설정 |
 |---|---|---|
-| A · **11개 .py** | `gateway/`의 `main.py`, `config.py`, `protocol.py`, `router.py`, `mock_nodes.py`, `transport.py`, `access.py`, `access_reader.py`, `keypad.py`, `mfrc522.py`, `buzzer.py` | `NODE_MODE="UART"` |
+| A · **10개 .py** | `gateway/`의 `main.py`, `config.py`, `protocol.py`, `router.py`, `mock_nodes.py`, `transport.py`, `access.py`, `access_reader.py`, `keypad.py`, `mfrc522.py` | `NODE_MODE="UART"` |
 | B · **5개 .py** | `nodes/common/`의 `main.py`, `node_runtime.py`, `io_devices.py`, `transport.py` + `nodes/B/config.py` | `LINK_MODE="UART_RUN"` |
 | C · **5개 .py** | 같은 공통 4개 + `nodes/C/config.py` | `LINK_MODE="UART_RUN"` |
 
 A의 실제 카드 UID 등록과 키패드 12키 학습은 [통합 안내](docs/ABC_SETUP.md)에 따라 한 번 진행합니다. 기본 시연 PIN은 `1234`, `#` 확인, `*` 입력 지우기/재잠금입니다.
 
-**부저는 코드가 준비되어 있으나 기본은 `BUZZER_ENABLED=False`입니다.** 사용자의 2다리 부저 종류·정격과 구동 회로를 확인한 뒤 켭니다. 수동은 상승 3음 ‘띠리링’, 능동은 짧은 2회 성공음이며 실패는 경고 3회입니다. 부저 없이도 카드·PIN·조명 통합은 가능합니다.
+**A에는 RC522와 키패드만 추가합니다.** 인증 결과는 웹 화면으로 표시합니다. 부저·부저용 저항·트랜지스터는 필요 없습니다. 기존 A/B/C 통신 배선과 조명 기능은 유지합니다.
 
 ## 웹 열기
 
@@ -66,7 +64,7 @@ Chrome/Edge를 사용합니다. A의 USB 포트를 쓰는 Thonny 연결은 먼�
 - 부팅·웹 새 연결 시 잠김. 카드 또는 PIN 중 하나로 5분 해제.
 - 잠김 동안 A는 조명 명령과 B/C 버튼·다이얼 입력을 차단. 상태 보고는 유지.
 - 미등록 카드·틀린 PIN은 거부. PIN 3회 실패 시 30초 제한. 등록 카드 해제는 가능.
-- 인증 성공·거부 때만 A 부저를 재생. 주기적인 상태 보고가 소리를 반복하지 않음.
+- 인증 성공·거부는 웹에 표시하며 별도 인증 소리는 내지 않음. 웹의 기존 배경 음악은 유지.
 - 실제 문 모터는 없으며 웹의 3D 문과 조작 권한을 연동.
 - 재잠금은 현재 조명 밝기를 유지하고 이후 조작을 차단.
 

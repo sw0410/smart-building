@@ -1,4 +1,4 @@
-> 이전 버전의 개발 기록입니다. 현재 카드·키패드·부저 포함 설치는 [ABC_SETUP.md](ABC_SETUP.md), 핀 연결은 [A_WIRING.md](A_WIRING.md)를 사용하세요.
+> 이전 버전의 개발 기록입니다. 현재 카드·키패드 포함 설치는 [ABC_SETUP.md](ABC_SETUP.md), 핀 연결은 [A_WIRING.md](A_WIRING.md)를 사용하세요.
 
 # 주현 담당 A: 스마트 빌딩 중앙 통신
 

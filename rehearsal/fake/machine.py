@@ -129,7 +129,7 @@ class PWM:
         d = int(d)
         if d != self.d:
             self.d = d
-            send({"t": "pwm", "pin": self.pin, "duty": d, "frequency": self.f})
+            send({"t": "pwm", "pin": self.pin, "duty": d})
 
     def deinit(self):
         pass

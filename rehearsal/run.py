@@ -58,8 +58,6 @@ def build_boards(tmp, garden_dial):
     cfg = set_value(cfg, "NODE_MODE", '"UART"')
     # This UID belongs only to the on-screen fake keychain, never to the real kit.
     cfg = set_value(cfg, "ACCESS_ALLOWED_UIDS", '("A1B2C3D4",)')
-    # Exercise real buzzer scheduling against fake GPIO; no speaker is played.
-    cfg = set_value(cfg, "BUZZER_ENABLED", 'True')
     open(os.path.join(a, "config.py"), "w", newline="").write(cfg)
     with open(os.path.join(a, "keypad_map.json"), "w") as f:
         json.dump({"version": 1, "pins": KEYPAD_PINS, "keys": KEYPAD_MAP}, f)
@@ -178,9 +176,6 @@ class Hub:
                 elif t == "pwm" and role in NODES and m["pin"] == self.info[role]["led"]:
                     self.led[role] = round(m["duty"] * 100 / 65535)
                     await self.broadcast({"kind": "led", "node": role, "level": self.led[role]})
-                elif t == "pwm" and role == "A" and m["pin"] == 16:
-                    await self.broadcast({"kind": "buzzer", "node": "A", "duty": m["duty"],
-                                          "frequency": m.get("frequency", 0)})
                 elif t == "usb" and role == "A":
                     self.usb_buf += m["data"].encode("latin-1")
                     while b"\n" in self.usb_buf:
