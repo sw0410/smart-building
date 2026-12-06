@@ -8,9 +8,13 @@
   .wrap { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
   .panel { border: 1px solid #444; border-radius: 10px; padding: 14px; }
   .panel h3 { margin: 0 0 10px; font-weight: 500; }
-  #view { width: 740px; max-width: calc(100vw - 72px); border-radius: 8px; overflow: hidden; }
-  #view canvas { display: block; }
-  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 740px; }
+  #view { position: relative; width: min(960px, calc(100vw - 72px)); border-radius: 8px; overflow: hidden; }
+  #view canvas { display: block; width: 100%; height: auto; }
+  #stageReadout { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px;
+    padding: 10px 14px; border-radius: 10px; background: rgba(6, 10, 20, 0.78); color: #fff;
+    font-size: clamp(16px, 2.1vw, 28px); font-weight: 700; letter-spacing: 0.01em; pointer-events: none; }
+  #stageReadout .shut { color: #ff8d8d; } #stageReadout .open { color: #8dffa8; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 960px; }
   #carolBox { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #ddd; }
   #carolBox input[type=range] { width: 90px; }
   #carolTitle { color: #ffd27a; min-width: 8em; }
@@ -87,7 +91,7 @@
 <div class="wrap">
   <div class="panel">
     <h3>웹 (관제 화면)</h3>
-    <div id="view"></div>
+    <div id="view"><div id="stageReadout" aria-live="polite"></div></div>
     <div id="chips"></div>
     <label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="autorot"> 자동으로 천천히 둘러보기</label>
     <div id="info"></div>

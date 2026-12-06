@@ -5,19 +5,69 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BOUNDS, createBear, setGateOpen, stepBear, waveBear } from './garden_bear.js';
 
+function nightSky() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 1024;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 1024);
+  g.addColorStop(0, '#050814');
+  g.addColorStop(0.42, '#101a30');
+  g.addColorStop(0.78, '#1b2c48');
+  g.addColorStop(1, '#24344c');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 1024, 1024);
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * 1024, y = rnd() * 720, r = 0.7 + rnd() * 2.1;
+    c.fillStyle = `rgba(255,255,255,${0.55 + rnd() * 0.45})`;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  }
+  const moon = c.createRadialGradient(220, 150, 10, 220, 150, 90);
+  moon.addColorStop(0, 'rgba(255,248,230,0.95)');
+  moon.addColorStop(0.45, 'rgba(244,236,210,0.55)');
+  moon.addColorStop(1, 'rgba(244,236,210,0)');
+  c.fillStyle = moon;
+  c.beginPath(); c.arc(220, 150, 90, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#f6f1e4';
+  c.beginPath(); c.arc(220, 150, 40, 0, Math.PI * 2); c.fill();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function distantNight(bx, cone, parent) {
+  const hill = 0x314562;
+  for (const [x, z, s] of [[-14, -18, 4.2], [2, -20, 5], [16, -17, 4], [-18, 11, 3.4]]) {
+    cone(s, s * 0.42, hill, x, s * 0.08, z);
+  }
+  for (const [x, z] of [[-14, -15], [12, -14], [-18, 8], [16, 10]]) {
+    bx(1.8, 1.15, 1.3, 0x121820, x, 0.55, z);
+    cone(1.35, 0.75, 0x0e141c, x, 1.4, z);
+    bx(0.32, 0.38, 0.08, 0x3a2a14, x, 0.7, z + 0.68, parent, new THREE.MeshStandardMaterial({
+      color: 0x3a2a14, emissive: 0xffb060, emissiveIntensity: 0.55, roughness: 0.6,
+    }));
+  }
+}
+
 export function createScene(container) {
-  const W = Math.min(740, container.clientWidth || 740), H = Math.round(W * 520 / 740);
+  const W = Math.min(960, container.clientWidth || 960), H = Math.round(W * 9 / 16);
   container.style.height = H + 'px';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(W, H); renderer.setPixelRatio(devicePixelRatio);
+  renderer.setSize(W, H); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  if (THREE.ACESFilmicToneMapping) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+  }
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10182c);
+  scene.background = nightSky();
+  scene.fog = new THREE.Fog(0x1a2740, 58, 128);
 
-  const FRUSTUM = 18.5, aspect = W / H;
-  const camera = new THREE.OrthographicCamera(-FRUSTUM * aspect / 2, FRUSTUM * aspect / 2, FRUSTUM / 2, -FRUSTUM / 2, 0.1, 240);
-  const TARGET = new THREE.Vector3(0, 2.2, 0.2);
-  camera.position.copy(TARGET).add(new THREE.Vector3(22, 18, 22));
+  const FRUSTUM = 17.2, aspect = W / H;
+  const camera = new THREE.OrthographicCamera(-FRUSTUM * aspect / 2, FRUSTUM * aspect / 2, FRUSTUM / 2, -FRUSTUM / 2, 0.1, 280);
+  const TARGET = new THREE.Vector3(0, 2.4, 0.6);
+  camera.position.copy(TARGET).add(new THREE.Vector3(24, 20, 24));
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(TARGET);
   controls.enablePan = false;
@@ -25,11 +75,11 @@ export function createScene(container) {
   controls.minAzimuthAngle = 0.05; controls.maxAzimuthAngle = Math.PI / 2 - 0.05;
   controls.minPolarAngle = 0.65; controls.maxPolarAngle = 1.35;
   controls.update();
-  scene.add(new THREE.HemisphereLight(0xd5e4ff, 0xc5d0dc, 0.85));
-  const moon = new THREE.DirectionalLight(0xe7eeff, 0.55); moon.position.set(6, 12, 8); scene.add(moon);
+  scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x121820, 0.22));
+  const moon = new THREE.DirectionalLight(0xd5e4ff, 0.16); moon.position.set(8, 18, 6); scene.add(moon);
 
   const C = {
-    field: 0xb7c4d4, snow: 0xeef3f8, path: 0xd5dbe3, fence: 0xf7f4ee,
+    field: 0x4e5d72, snow: 0xb7c3d4, path: 0x9aa8b8, fence: 0xd9d3c8,
     trunk: 0x6b4226, pine: 0x1f6b34, pineLite: 0x2f8f45, scarf: 0xc62828,
     fur: 0x8d5a32, snout: 0xe6c8a4, post: 0x2c3138,
   };
@@ -59,15 +109,41 @@ export function createScene(container) {
   const treeGlow = new THREE.MeshStandardMaterial({ color: 0x3a3018, emissive: 0xffd27a, emissiveIntensity: 0, roughness: 0.4 });
   const lampGlow = new THREE.MeshStandardMaterial({ color: 0x3a3428, emissive: 0xffc860, emissiveIntensity: 0, roughness: 0.35 });
   const twinkles = [];
+  const haloOf = new Map();
   function glowMat(hex, zone, phase, rate) {
     const material = new THREE.MeshStandardMaterial({ color: 0x241c14, emissive: hex, emissiveIntensity: 0, roughness: 0.4 });
-    twinkles.push({ mat: material, zone, phase, rate, amount: 2.5 });
+    const halo = new THREE.MeshBasicMaterial({
+      color: hex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    twinkles.push({ mat: material, halo, zone, phase, rate, amount: 4.4 });
+    haloOf.set(material, halo);
     return material;
   }
   const ornamentMats = [0xff4455, 0xffd54f, 0x66bb6a, 0x4fc3f7, 0xf48fb1].map((c, i) => glowMat(c, 'JAZZ', i * 1.25, 1.35 + i * 0.22));
   const stringMats = [0xff5252, 0xffd54f, 0x69f0ae, 0x40c4ff, 0xff8a80].map((c, i) => glowMat(c, 'GARDEN', i * 0.85, 2.1 + i * 0.28));
 
-  bx(96, 0.04, 96, C.field, 0, -0.02, 0.2);
+  bx(52, 0.06, 52, C.field, 0, -0.04, 0);
+  distantNight(bx, cone, scene);
+  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(1.7, 18, 14), new THREE.MeshBasicMaterial({ color: 0xfff6e0 }));
+  moonMesh.position.set(-18, 15, -12);
+  scene.add(moonMesh);
+  const moonGlow = new THREE.Mesh(new THREE.SphereGeometry(2.8, 14, 10), new THREE.MeshBasicMaterial({
+    color: 0xfff1c9, transparent: true, opacity: 0.28, depthWrite: false,
+  }));
+  moonGlow.position.copy(moonMesh.position);
+  scene.add(moonGlow);
+  const starCount = 90;
+  const starPos = new Float32Array(starCount * 3);
+  let starSeed = 4;
+  const starRnd = () => (starSeed = (starSeed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < starCount; i++) {
+    starPos[i * 3] = (starRnd() - 0.5) * 64;
+    starPos[i * 3 + 1] = 9 + starRnd() * 12;
+    starPos[i * 3 + 2] = (starRnd() - 0.5) * 64;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.28 })));
   const gw = inside.maxX - inside.minX + 0.5, gd = inside.maxZ - inside.minZ + 0.5;
   bx(gw, 0.08, gd, C.snow, 0, 0.04, (inside.minZ + inside.maxZ) / 2);
 
@@ -176,8 +252,12 @@ export function createScene(container) {
   const place = new THREE.Matrix4();
   ornamentSpots.forEach((spots, color) => {
     const mesh = new THREE.InstancedMesh(ball, ornamentMats[color], spots.length);
-    spots.forEach((pt, i) => { place.makeScale(pt.s, pt.s, pt.s); place.setPosition(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place); });
-    scene.add(mesh);
+    const glow = new THREE.InstancedMesh(ball, haloOf.get(ornamentMats[color]), spots.length);
+    spots.forEach((pt, i) => {
+      place.makeScale(pt.s, pt.s, pt.s); place.setPosition(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place);
+      place.makeScale(pt.s * 3.2, pt.s * 3.2, pt.s * 3.2); place.setPosition(pt.x, pt.y, pt.z); glow.setMatrixAt(i, place);
+    });
+    scene.add(mesh, glow);
   });
   const giftColors = [0xc62828, 0x2e7d32, 0xf9a825].map(c => mat(c));
   const giftSpots = giftColors.map(() => []);
@@ -246,9 +326,13 @@ export function createScene(container) {
   const bulbGeo = new THREE.SphereGeometry(0.055, 8, 6);
   stringMats.forEach((material, color) => {
     const spots = bulbSpots.filter((_, i) => i % stringMats.length === color);
+    if (!spots.length) return;
     const mesh = new THREE.InstancedMesh(bulbGeo, material, spots.length);
-    spots.forEach((pt, i) => { place.makeTranslation(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place); });
-    scene.add(mesh);
+    const glow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), haloOf.get(material), spots.length);
+    spots.forEach((pt, i) => {
+      place.makeTranslation(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place); glow.setMatrixAt(i, place);
+    });
+    scene.add(mesh, glow);
   });
 
   // 가장자리 눈 덮인 소나무 숲
@@ -256,9 +340,9 @@ export function createScene(container) {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pines = [];
   function addPine(x, z, s) {
-    if (x < inside.minX + 0.45 || x > inside.maxX - 0.45 || z < inside.minZ + 0.4 || z > inside.maxZ - 0.5) return;
-    if (Math.abs(x) < 2.05 && z > -1.15) return;
-    if (Math.hypot(x - treeX, z - treeZ) < 2.85) return;
+    if (x < inside.minX + 0.55 || x > inside.maxX - 0.55 || z < inside.minZ + 0.45 || z > inside.maxZ - 0.75) return;
+    if (Math.abs(x) < 2.3 && z > treeZ - 0.4) return;
+    if (Math.hypot(x - treeX, z - treeZ) < 5.6) return;
     pines.push({ x, z, s });
   }
   for (let x = inside.minX + 1.1; x <= inside.maxX - 1; x += 1.45) {
@@ -335,26 +419,37 @@ export function createScene(container) {
 
   const bear = createBear();
   const bearRoot = new THREE.Group();
+  bearRoot.scale.set(2.6, 2.6, 2.6);
   scene.add(bearRoot);
   const arm = new THREE.Group();
-  arm.position.set(-0.2, 0.46, 0);
+  arm.position.set(-0.24, 0.5, 0.02);
   bearRoot.add(arm);
-  sph(0.08, C.fur, 0, -0.12, 0.02, arm);
-  sph(0.06, C.fur, 0, -0.24, 0.04, arm);
-  sph(0.22, C.fur, 0, 0.4, 0, bearRoot);
-  sph(0.16, C.fur, 0, 0.66, 0.02, bearRoot);
-  sph(0.07, C.fur, -0.09, 0.8, 0, bearRoot);
-  sph(0.07, C.fur, 0.09, 0.8, 0, bearRoot);
-  sph(0.07, C.snout, 0, 0.6, 0.14, bearRoot);
-  sph(0.035, 0x241810, 0, 0.61, 0.2, bearRoot);
-  sph(0.025, 0x241810, -0.05, 0.68, 0.14, bearRoot);
-  sph(0.025, 0x241810, 0.05, 0.68, 0.14, bearRoot);
-  sph(0.08, C.fur, 0.2, 0.38, 0.02, bearRoot);
-  sph(0.07, C.fur, -0.08, 0.16, 0.04, bearRoot);
-  sph(0.07, C.fur, 0.08, 0.16, 0.04, bearRoot);
-  bx(0.05, 0.08, 0.16, C.scarf, 0, 0.5, 0.02, bearRoot);
-  bx(0.08, 0.16, 0.05, C.scarf, 0.02, 0.42, 0.12, bearRoot);
-  cyl(0.16, 0.16, 0.02, 0x1b2433, 0, 0.01, 0, bearRoot, mat(0x1b2433, { transparent: true, opacity: 0.28 }));
+  sph(0.1, C.fur, 0, -0.16, 0.04, arm);
+  sph(0.08, C.fur, 0, -0.32, 0.08, arm);
+  sph(0.26, C.fur, 0, 0.42, 0, bearRoot);
+  sph(0.18, C.fur, 0, 0.72, 0.03, bearRoot);
+  sph(0.08, C.fur, -0.1, 0.88, 0, bearRoot);
+  sph(0.08, C.fur, 0.1, 0.88, 0, bearRoot);
+  sph(0.08, C.snout, 0, 0.66, 0.16, bearRoot);
+  sph(0.04, 0x241810, 0, 0.67, 0.23, bearRoot);
+  sph(0.03, 0x241810, -0.06, 0.76, 0.16, bearRoot);
+  sph(0.03, 0x241810, 0.06, 0.76, 0.16, bearRoot);
+  sph(0.09, C.fur, 0.26, 0.4, 0.02, bearRoot);
+  sph(0.09, C.fur, -0.1, 0.16, 0.05, bearRoot);
+  sph(0.09, C.fur, 0.1, 0.16, 0.05, bearRoot);
+  bx(0.34, 0.1, 0.22, C.scarf, 0, 0.52, 0.04, bearRoot);
+  bx(0.1, 0.28, 0.08, C.scarf, 0.08, 0.36, 0.16, bearRoot);
+  cyl(0.2, 0.22, 0.08, 0xf7fbff, 0, 0.92, 0, bearRoot);
+  cone(0.16, 0.42, C.scarf, 0.05, 1.14, 0, bearRoot);
+  sph(0.08, 0xf7fbff, 0.12, 1.34, 0.02, bearRoot);
+  const glowRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.48, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  glowRing.rotation.x = -Math.PI / 2;
+  glowRing.position.y = 0.02;
+  bearRoot.add(glowRing);
+  cyl(0.34, 0.34, 0.02, 0x0c121c, 0, 0.015, 0, bearRoot, mat(0x0c121c, { transparent: true, opacity: 0.45 }));
 
   const SNOW_MAX = 1100;
   const snowPos = new Float32Array(SNOW_MAX * 3);
@@ -398,13 +493,17 @@ export function createScene(container) {
     requestAnimationFrame(animate);
     for (const d of Object.values(doors)) d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * 0.08;
     stepBear(bear, joy.x, joy.y, dt);
-    const shadow = bearRoot.children[bearRoot.children.length - 1];
+    const follow = new THREE.Vector3(bear.x * 0.22, TARGET.y, TARGET.z + bear.z * 0.12);
+    if (!sway) {
+      const before = controls.target.clone();
+      controls.target.lerp(follow, 0.045);
+      camera.position.add(controls.target).sub(before);
+    }
     bearRoot.position.set(bear.x, 0.02, bear.z);
-    shadow.position.set(0, 0.01, 0);
     bearRoot.rotation.y = bear.facing;
     const walking = Math.hypot(joy.x, joy.y) > 8;
-    bearRoot.position.y = 0.02 + (walking ? Math.abs(Math.sin(clock.elapsedTime * 8)) * 0.04 : 0);
-    arm.rotation.z = bear.wave > 0 ? Math.sin((1.15 - bear.wave) * 16) * 1.05 : 0.15;
+    bearRoot.position.y = 0.02 + (walking ? Math.abs(Math.sin(clock.elapsedTime * 8)) * 0.05 : 0);
+    arm.rotation.z = bear.wave > 0 ? Math.sin((1.15 - bear.wave) * 16) * 1.55 : 0.35;
     const count = Math.round(snowLevel / 100 * SNOW_MAX);
     if (count > 0) {
       const speed = 0.55 + snowLevel / 100 * 2.1;
@@ -426,9 +525,9 @@ export function createScene(container) {
     for (const m of Object.values(meshes)) {
       m.shown = (m.shown ?? 0) + ((m.goal ?? 0) - (m.shown ?? 0)) * 0.12;
       m.flash = (m.flash ?? 0) * 0.94;
-      const intensity = 0.02 + m.shown / 100 * 2.6 + m.flash * 2.4;
+      const intensity = m.shown / 100 * 5.5 + m.flash * 3;
       m.glow.emissiveIntensity = intensity;
-      m.light.intensity = m.shown / 100 * 11 + m.flash * 5;
+      m.light.intensity = m.shown / 100 * 28 + m.flash * 8;
       if (m.sync) for (const mat of m.sync) mat.emissiveIntensity = intensity;
     }
     const jazzLevel = (meshes.JAZZ?.shown ?? 0) / 100;
@@ -438,6 +537,7 @@ export function createScene(container) {
       const level = item.zone === 'JAZZ' ? jazzLevel : gardenLevel;
       const wave = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * item.rate + item.phase));
       item.mat.emissiveIntensity = level * item.amount * wave;
+      if (item.halo) item.halo.opacity = level * wave * 0.7;
     }
     controls.update();
     renderer.render(scene, camera);

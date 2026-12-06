@@ -146,7 +146,17 @@ export function startControl({ link, view, audio }) {
     $('sound').textContent = audio?.on ? '캐럴 끄기' : '캐럴 켜기';
     $('sound').classList.toggle('on', !!audio?.on);
   }
-  function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); }
+  function renderStage() {
+    const el = $('stageReadout');
+    if (!el) return;
+    const jazz = zones.JAZZ, garden = zones.GARDEN;
+    const pct = (z) => z?.online ? `${z.level}%` : '—';
+    const open = access.allowed();
+    el.innerHTML = `<span class="${open ? 'open' : 'shut'}">${open ? '문 열림' : '문 잠김'}</span>`
+      + `<span>트리 ${pct(jazz)}</span><span>조명 ${pct(garden)}</span><span>눈 ${snow}%</span>`
+      + `<span>캐럴 ${audio?.on ? '켜짐' : '꺼짐'}</span>`;
+  }
+  function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); renderStage(); }
 
   const STEPS = [0, 25, 50, 75, 100];
   const TIMEOUT_MS = 3000;
