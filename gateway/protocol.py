@@ -38,8 +38,14 @@ def valid_node_message(message, node):
     if kind == "hello":
         return True
     if kind == "input":
-        return (message.get("event") == "step" or
-                (message.get("event") == "dial" and integer(message.get("value"), 0, 100)))
+        event = message.get("event")
+        if event == "step" or event == "wave":
+            return True
+        if event == "dial" and integer(message.get("value"), 0, 100):
+            return True
+        if event == "joy":
+            return integer(message.get("x"), -100, 100) and integer(message.get("y"), -100, 100)
+        return False
     if kind != "state":
         return False
     # The team's web protocol uses null before the first SET; v3 used zero.
@@ -52,8 +58,10 @@ def valid_node_message(message, node):
 
 
 def clean(message):
-    if message["type"] == "input" and message["event"] == "dial":
+    if message["type"] == "input" and message.get("event") == "dial":
         return {key: message[key] for key in ("type", "node", "event", "value")}
+    if message["type"] == "input" and message.get("event") == "joy":
+        return {key: message[key] for key in ("type", "node", "event", "x", "y")}
     fields = {
         "set": ("type", "node", "seq", "level"),
         "state": ("type", "node", "seq", "level", "target", "phase"),

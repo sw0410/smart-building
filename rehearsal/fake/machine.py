@@ -141,7 +141,11 @@ class ADC:
 
     def read_u16(self):
         pump()
-        return int(_adc.get(self.pin, 0))
+        # Joystick axes rest at mid-scale until the hub says otherwise.
+        # The dial pin stays at 0 so a boot reading does not look like a turn.
+        if self.pin not in _adc:
+            return 32768 if self.pin in (27, 28) else 0
+        return int(_adc[self.pin])
 
 
 class UART:

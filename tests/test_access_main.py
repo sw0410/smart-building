@@ -21,6 +21,8 @@ class MainAccessTests(unittest.TestCase):
         cfg.NODE_MODE = 'MOCK'
         cfg.ACCESS_ALLOWED_UIDS = ('00ABCDEF',)
         cfg.MOCK_STATE_MS = 100
+        cfg.KEYPAD_ENABLED = True
+        cfg.ACCESS_TIMEOUT_MS = 300000
 
         class USB:
             def __init__(self, *_):
@@ -68,6 +70,68 @@ class MainAccessTests(unittest.TestCase):
         self.assertGreater(len(reads), 10)
         self.assertIn('reader', closed)
         self.assertIn('keypad', closed)
+
+    def test_disabled_keypad_never_grants_and_is_not_constructed(self):
+        now = [0]
+        frames = []
+        constructed = []
+        closed = []
+        clock = types.SimpleNamespace(ticks_ms=lambda: now[0], ticks_diff=lambda a, b: a - b)
+
+        def sleep_ms(_):
+            now[0] += 100
+            if now[0] >= 900:
+                raise KeyboardInterrupt()
+
+        clock.sleep_ms = sleep_ms
+        cfg = types.SimpleNamespace(**{k: v for k, v in vars(config).items() if k.isupper()})
+        cfg.NODE_MODE = 'MOCK'
+        cfg.ACCESS_ALLOWED_UIDS = ('00ABCDEF',)
+        cfg.MOCK_STATE_MS = 100
+        self.assertFalse(cfg.KEYPAD_ENABLED)
+        self.assertEqual(cfg.ACCESS_TIMEOUT_MS, 0)
+
+        class USB:
+            def __init__(self, *_):
+                pass
+            def send(self, message):
+                frames.append(message.copy())
+            def flush(self, *_):
+                pass
+            def read_messages(self, *_):
+                if now[0] in (0, 400):
+                    return [dict(type='set', node='JAZZ', seq=1 if now[0] == 0 else 2, level=63)]
+                return []
+
+        class Reader(access_reader.AccessReader):
+            def __init__(self, config, diff):
+                super().__init__(config, lambda **_: (_ for _ in ()).throw(OSError('RC522 missing')), diff)
+            def close(self):
+                closed.append('reader')
+                super().close()
+
+        class Keypad:
+            def __init__(self, config, diff):
+                constructed.append(True)
+            def poll(self, t):
+                return {'keypad': 'ready', 'key': '1', 'cancel': False}
+            def close(self):
+                closed.append('keypad')
+
+        modules = {'time': clock, 'config': cfg, 'protocol': protocol,
+                   'router': router, 'mock_nodes': mock_nodes, 'access': access,
+                   'access_reader': types.SimpleNamespace(AccessReader=Reader),
+                   'keypad': types.SimpleNamespace(KeypadReader=Keypad),
+                   'transport': types.SimpleNamespace(USBTransport=USB, UARTTransport=None)}
+        with patch.dict('sys.modules', modules):
+            with self.assertRaises(KeyboardInterrupt):
+                main.run()
+        self.assertEqual(constructed, [])
+        self.assertNotIn('keypad', closed)
+        self.assertIn('reader', closed)
+        self.assertFalse(any(m.get('reason') == 'pin_granted' for m in frames))
+        self.assertTrue(any(m.get('type') == 'access' and m.get('keypad') == 'unavailable' for m in frames))
+        self.assertFalse(any(m.get('type') == 'state' and m.get('seq') in (1, 2) for m in frames))
 
 
 if __name__ == '__main__':

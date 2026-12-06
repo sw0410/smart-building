@@ -1,6 +1,6 @@
 # nodes/common/ — B/C 공통 펌웨어 (담당: 인혜)
 
-B(재즈바)와 C(옥상 정원)가 같은 코드를 쓰고, 보드마다 `config.py`만 다르다.
+B(트리, 노드 ID `JAZZ`)와 C(정원 조명, 노드 ID `GARDEN`)가 같은 코드를 쓰고, 보드마다 `config.py`만 다르다.
 카드·키패드 인증은 **A 보드만 담당**한다. B/C는 조명과 버튼·가변저항 입력을 담당하며 RFID 리더기를 연결하지 않는다.
 
 | 파일 | 하는 일 |
@@ -31,5 +31,6 @@ PC에서 보드 하나를 USB로 시험할 때만 `config.py`를 `LINK_MODE = "U
 
 - 버튼은 `input step`, 가변저항은 `input dial`을 A로 보낸다. A가 잠금을 확인한 뒤 보내는 `set` 명령으로 LED가 변한다.
 - 가변저항은 `DIAL_PIN`으로 선택한다. B는 GP26, C는 기본 `None`(사용 안 함)이다.
+- 조이스틱은 `JOY_X_PIN`, `JOY_Y_PIN`, `JOY_SW_PIN`이 있을 때만 `input joy` / `input wave`를 보낸다. C 설정에는 이 값이 없어서 동작이 바뀌지 않는다.
 - 부팅 시 `hello`와 `state`, 이후 주기적인 `state` 및 밝기 변경 완료 상태를 보낸다.
 - 동작 예시: `nodes/B/sim/main.py` (Wokwi 연습 코드, 같은 메시지 형식)

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from gateway.protocol import LineDecoder, encode, valid_set, valid_node_message, next_level
+from gateway.protocol import LineDecoder, clean, encode, valid_set, valid_node_message, next_level
 from gateway.router import Router
 from gateway.mock_nodes import MockNodes
 from gateway.transport import USBTransport
@@ -50,6 +50,19 @@ class ProtocolTests(unittest.TestCase):
 
     def test_step_uses_next_strictly_greater_level(self):
         self.assertEqual([next_level(x) for x in [0, 25, 30, 75, 100]], [25, 50, 50, 100, 0])
+
+    def test_joy_and_wave_validation_preserves_axes(self):
+        joy = dict(type="input", node="JAZZ", event="joy", x=-100, y=100)
+        self.assertTrue(valid_node_message(joy, "JAZZ"))
+        self.assertEqual(clean(joy), joy)
+        self.assertEqual(clean(dict(joy, extra=1)), joy)
+        wave = dict(type="input", node="GARDEN", event="wave")
+        self.assertTrue(valid_node_message(wave, "GARDEN"))
+        self.assertEqual(clean(dict(wave, x=1)), wave)
+        self.assertFalse(valid_node_message(dict(type="input", node="JAZZ", event="joy", x=0), "JAZZ"))
+        for bad in (101, -101, True, False, 1.2, "0", None):
+            self.assertFalse(valid_node_message(dict(joy, x=bad), "JAZZ"))
+            self.assertFalse(valid_node_message(dict(joy, y=bad), "JAZZ"))
 
 
 class RouterTests(unittest.TestCase):

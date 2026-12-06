@@ -25,7 +25,9 @@ MOCK_BUTTON_INTERVAL_MS = 0 # e.g. 5000: emit a JAZZ button event every 5 second
 # Access is always required, including MOCK. Empty UID allowlist grants no RFID
 # access. Scan a tag, copy its uppercase UID from the web status, then configure.
 ACCESS_ALLOWED_UIDS = ()
-ACCESS_TIMEOUT_MS = 300000
+# 0 = stay unlocked until the card is tapped again or the web relock button.
+# A positive value (max 300000) is the old auto-relock timer.
+ACCESS_TIMEOUT_MS = 0
 ACCESS_REPORT_MS = 1000
 # Public classroom demonstration PIN; change it before a real installation.
 ACCESS_PIN = "1234"
@@ -46,6 +48,9 @@ RFID_RELEASE_MS = 1500
 RFID_RETRY_MS = 2000
 RFID_HEALTH_MS = 1000
 
+# False leaves the keypad wired and the scanner code in place, but A does not
+# read it. RFID is the only way to open or lock the gate. Set True to scan again.
+KEYPAD_ENABLED = False
 # Seven-wire keypad layout must be calibrated before PIN can be entered.
 # These pins do not overlap either UART or RC522 SPI1.
 KEYPAD_PINS = (2, 3, 6, 7, 8, 14, 15)

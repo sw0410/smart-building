@@ -155,3 +155,104 @@ def read_dial_event():
         return dial_value
 
     return None
+
+
+# ───────── 조이스틱 (선택) ─────────
+# JOY_X_PIN / JOY_Y_PIN / JOY_SW_PIN 이 모두 없을 때(C 보드 기본)는 아무 것도 하지 않는다.
+# x, y 는 -100..100. 데드존 ±JOY_DEADZONE 은 0. 최대 약 20Hz.
+# 중앙이 아니면 JOY_HOLD_MS 마다 같은 값을 다시 보내고, 놓으면 (0, 0) 을 한 번 보낸다.
+# SW 는 내부 풀업. 누르는 순간(0) wave 한 번.
+JOY_DEADZONE = getattr(config, "JOY_DEADZONE", 8)
+JOY_MIN_MS = getattr(config, "JOY_MIN_MS", 50)
+JOY_HOLD_MS = getattr(config, "JOY_HOLD_MS", 200)
+JOY_INVERT_X = bool(getattr(config, "JOY_INVERT_X", False))
+JOY_INVERT_Y = bool(getattr(config, "JOY_INVERT_Y", False))
+_NO_JOY = ()
+
+joy_x = joy_y = joy_sw = None
+_joy_x_pin = getattr(config, "JOY_X_PIN", None)
+_joy_y_pin = getattr(config, "JOY_Y_PIN", None)
+_joy_sw_pin = getattr(config, "JOY_SW_PIN", None)
+if _joy_x_pin is not None and _joy_y_pin is not None:
+    from machine import ADC
+    joy_x = ADC(_joy_x_pin)
+    joy_y = ADC(_joy_y_pin)
+if _joy_sw_pin is not None:
+    joy_sw = Pin(_joy_sw_pin, Pin.IN, Pin.PULL_UP)
+
+
+def _joy_axis(adc, invert):
+    total = 0
+    for _ in range(4):
+        total += adc.read_u16()
+    value = int(round((total // 4 - 32768) * 100 / 32768))
+    if invert:
+        value = -value
+    if value > 100:
+        value = 100
+    elif value < -100:
+        value = -100
+    if -JOY_DEADZONE <= value <= JOY_DEADZONE:
+        return 0
+    return value
+
+
+joy_sent = (0, 0)
+joy_sent_at = None
+joy_sw_last_raw = joy_sw.value() if joy_sw is not None else 1
+joy_sw_stable = joy_sw_last_raw
+joy_sw_change_at = time.ticks_ms()
+
+
+def _read_wave():
+    global joy_sw_last_raw, joy_sw_stable, joy_sw_change_at
+    if joy_sw is None:
+        return False
+    now = time.ticks_ms()
+    raw = joy_sw.value()
+    if raw != joy_sw_last_raw:
+        joy_sw_last_raw = raw
+        joy_sw_change_at = now
+    if time.ticks_diff(now, joy_sw_change_at) >= config.DEBOUNCE_MS and raw != joy_sw_stable:
+        joy_sw_stable = raw
+        if joy_sw_stable == 0:
+            return True
+    return False
+
+
+# [{"event":"joy","x":..,"y":..}, {"event":"wave"}] 또는 빈 튜플
+def read_joy_events():
+    global joy_sent, joy_sent_at
+    if joy_x is None and joy_sw is None:
+        return _NO_JOY
+
+    events = []
+    if _read_wave():
+        events.append({"event": "wave"})
+
+    if joy_x is None:
+        return events or _NO_JOY
+
+    x = _joy_axis(joy_x, JOY_INVERT_X)
+    y = _joy_axis(joy_y, JOY_INVERT_Y)
+    now = time.ticks_ms()
+    sample = (x, y)
+    if sample == (0, 0):
+        if joy_sent != (0, 0):
+            if joy_sent_at is not None and time.ticks_diff(now, joy_sent_at) < JOY_MIN_MS:
+                return events or _NO_JOY
+            joy_sent = (0, 0)
+            joy_sent_at = now
+            events.append({"event": "joy", "x": 0, "y": 0})
+        return events or _NO_JOY
+
+    changed = sample != joy_sent
+    repeat = joy_sent_at is not None and time.ticks_diff(now, joy_sent_at) >= JOY_HOLD_MS
+    if not changed and not repeat:
+        return events or _NO_JOY
+    if joy_sent_at is not None and time.ticks_diff(now, joy_sent_at) < JOY_MIN_MS:
+        return events or _NO_JOY
+    joy_sent = sample
+    joy_sent_at = now
+    events.append({"event": "joy", "x": x, "y": y})
+    return events

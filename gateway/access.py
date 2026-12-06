@@ -23,7 +23,9 @@ class AccessController:
         self.send_host = send_host
         self.diff = diff
         self.clock = now_ms or clock_ms
-        self.timeout_ms = timeout_ms if type(timeout_ms) is int and 0 < timeout_ms <= 300000 else 300000
+        # 0 means the grant never expires. Any other non-positive or oversized value
+        # stays on the historical 5-minute default so a bad config cannot unlock forever.
+        self.timeout_ms = timeout_ms if type(timeout_ms) is int and 0 <= timeout_ms <= 300000 else 300000
         self.report_ms = report_ms if type(report_ms) is int and report_ms > 0 else 1000
         # A malformed allowlist never partially enables access.
         self.allowed_uids = tuple(allowed_uids) if isinstance(allowed_uids, (list, tuple)) and all(valid_uid(u) for u in allowed_uids) else ()
@@ -51,7 +53,7 @@ class AccessController:
         self._pin_overflow = False
 
     def _remaining(self, now):
-        if self.status != 'unlocked' or self._granted_at is None:
+        if self.status != 'unlocked' or self._granted_at is None or self.timeout_ms == 0:
             return 0
         return max(0, min(self.timeout_ms, self.timeout_ms - self.diff(now, self._granted_at)))
 
@@ -100,7 +102,8 @@ class AccessController:
             if self.reason == 'pin_locked_out':
                 self.reason = 'status'
             self._emit(now, 'status')
-        if self.status == 'unlocked' and self.diff(now, self._granted_at) >= self.timeout_ms:
+        if (self.status == 'unlocked' and self.timeout_ms > 0
+                and self.diff(now, self._granted_at) >= self.timeout_ms):
             self._lock('expired', now)
         if self._last_report is None or self.diff(now, self._last_report) >= self.report_ms:
             self._emit(now)
@@ -109,6 +112,22 @@ class AccessController:
         now = self._now(now)
         self.tick(now)
         return self.status == 'unlocked'
+
+    def note_keypad_disabled(self, now=None):
+        """KEYPAD_ENABLED is off: report the keypad as unused without a fault reason.
+
+        PIN-granted sessions still end, because that method can no longer be watched.
+        An RFID session is left untouched. Repeated calls do not flood the host.
+        """
+        now = self._now(now)
+        if self.keypad == 'unavailable' and self.method != 'pin' and not self._pin_buffer:
+            return
+        self.keypad = 'unavailable'
+        self._clear_pin()
+        if self.method == 'pin':
+            self._lock('keypad_error', now)
+        else:
+            self._emit(now, 'status')
 
     def set_reader(self, state, now=None):
         now = self._now(now)
