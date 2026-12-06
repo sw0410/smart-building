@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BOUNDS, createBear, setGateOpen, stepBear, waveBear } from './garden_bear.js';
 
 export function createScene(container) {
-  const W = Math.min(560, container.clientWidth || 560), H = Math.round(W * 460 / 560);
+  const W = Math.min(740, container.clientWidth || 740), H = Math.round(W * 520 / 740);
   container.style.height = H + 'px';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(W, H); renderer.setPixelRatio(devicePixelRatio);
@@ -14,10 +14,10 @@ export function createScene(container) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x10182c);
 
-  const FRUSTUM = 13, aspect = W / H;
-  const camera = new THREE.OrthographicCamera(-FRUSTUM * aspect / 2, FRUSTUM * aspect / 2, FRUSTUM / 2, -FRUSTUM / 2, 0.1, 200);
-  const TARGET = new THREE.Vector3(0, 1.35, 0.9);
-  camera.position.copy(TARGET).add(new THREE.Vector3(12, 10.5, 13));
+  const FRUSTUM = 18.5, aspect = W / H;
+  const camera = new THREE.OrthographicCamera(-FRUSTUM * aspect / 2, FRUSTUM * aspect / 2, FRUSTUM / 2, -FRUSTUM / 2, 0.1, 240);
+  const TARGET = new THREE.Vector3(0, 2.2, 0.2);
+  camera.position.copy(TARGET).add(new THREE.Vector3(22, 18, 22));
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(TARGET);
   controls.enablePan = false;
@@ -58,12 +58,16 @@ export function createScene(container) {
   const inside = BOUNDS.inside, gate = BOUNDS.gate;
   const treeGlow = new THREE.MeshStandardMaterial({ color: 0x3a3018, emissive: 0xffd27a, emissiveIntensity: 0, roughness: 0.4 });
   const lampGlow = new THREE.MeshStandardMaterial({ color: 0x3a3428, emissive: 0xffc860, emissiveIntensity: 0, roughness: 0.35 });
-  const ornamentColors = [0xff4455, 0xffd54f, 0x66bb6a, 0x4fc3f7, 0xf48fb1];
-  const ornamentMats = ornamentColors.map(color => new THREE.MeshStandardMaterial({
-    color: 0x241c14, emissive: color, emissiveIntensity: 0, roughness: 0.4,
-  }));
+  const twinkles = [];
+  function glowMat(hex, zone, phase, rate) {
+    const material = new THREE.MeshStandardMaterial({ color: 0x241c14, emissive: hex, emissiveIntensity: 0, roughness: 0.4 });
+    twinkles.push({ mat: material, zone, phase, rate, amount: 2.5 });
+    return material;
+  }
+  const ornamentMats = [0xff4455, 0xffd54f, 0x66bb6a, 0x4fc3f7, 0xf48fb1].map((c, i) => glowMat(c, 'JAZZ', i * 1.25, 1.35 + i * 0.22));
+  const stringMats = [0xff5252, 0xffd54f, 0x69f0ae, 0x40c4ff, 0xff8a80].map((c, i) => glowMat(c, 'GARDEN', i * 0.85, 2.1 + i * 0.28));
 
-  bx(48, 0.04, 48, C.field, 0, -0.02, 0.4);
+  bx(96, 0.04, 96, C.field, 0, -0.02, 0.2);
   const gw = inside.maxX - inside.minX + 0.5, gd = inside.maxZ - inside.minZ + 0.5;
   bx(gw, 0.08, gd, C.snow, 0, 0.04, (inside.minZ + inside.maxZ) / 2);
 
@@ -71,28 +75,36 @@ export function createScene(container) {
   const outside = BOUNDS.outside;
   bx(outside.maxX - outside.minX + 0.7, 0.05, outside.maxZ - gate.minZ + 0.35, C.path,
     0, 0.03, (gate.minZ + outside.maxZ) / 2 + 0.05);
-  for (let i = 0; i < 7; i++) {
-    bx(0.42, 0.03, 0.28, 0xc5ccd4, i % 2 ? 0.16 : -0.16, 0.07, 2.35 + i * 0.52);
+  for (let i = 0; i < 12; i++) {
+    bx(0.42, 0.03, 0.28, 0xc5ccd4, i % 2 ? 0.18 : -0.18, 0.07, 2.55 + i * 0.52);
   }
 
-  // 흰 울타리. 앞쪽 가운데만 문 폭만큼 비운다.
+  // 흰 울타리. 기둥은 인스턴스 하나로 그린다. 앞쪽 가운데만 문 폭만큼 비운다.
+  const postSpots = [];
   function fenceRun(x0, z0, x1, z1) {
     const dx = x1 - x0, dz = z1 - z0;
     const len = Math.hypot(dx, dz);
-    const n = Math.max(1, Math.round(len / 0.42));
+    const n = Math.max(1, Math.round(len / 0.55));
     for (let i = 0; i <= n; i++) {
-      const t = i / n, x = x0 + dx * t, z = z0 + dz * t;
-      bx(0.06, 0.72, 0.06, C.fence, x, 0.4, z);
-      sph(0.055, 0xffffff, x, 0.8, z);
+      const t = i / n;
+      postSpots.push([x0 + dx * t, z0 + dz * t]);
     }
-    if (Math.abs(dx) >= Math.abs(dz)) bx(Math.abs(dx) || 0.06, 0.05, 0.06, C.fence, (x0 + x1) / 2, 0.58, (z0 + z1) / 2);
-    else bx(0.06, 0.05, Math.abs(dz) || 0.06, C.fence, (x0 + x1) / 2, 0.58, (z0 + z1) / 2);
+    if (Math.abs(dx) >= Math.abs(dz)) bx(Math.abs(dx) || 0.06, 0.05, 0.06, C.fence, (x0 + x1) / 2, 0.62, (z0 + z1) / 2);
+    else bx(0.06, 0.05, Math.abs(dz) || 0.06, C.fence, (x0 + x1) / 2, 0.62, (z0 + z1) / 2);
   }
   fenceRun(inside.minX, inside.maxZ, gate.minX, inside.maxZ);
   fenceRun(gate.maxX, inside.maxZ, inside.maxX, inside.maxZ);
   fenceRun(inside.minX, inside.minZ, inside.maxX, inside.minZ);
   fenceRun(inside.minX, inside.minZ, inside.minX, inside.maxZ);
   fenceRun(inside.maxX, inside.minZ, inside.maxX, inside.maxZ);
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.82, 0.07), mat(C.fence), postSpots.length);
+  const capMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0xffffff), postSpots.length);
+  const postMatrix = new THREE.Matrix4();
+  postSpots.forEach(([x, z], i) => {
+    postMatrix.makeTranslation(x, 0.44, z); postMesh.setMatrixAt(i, postMatrix);
+    postMatrix.makeTranslation(x, 0.88, z); capMesh.setMatrixAt(i, postMatrix);
+  });
+  scene.add(postMesh, capMesh);
 
   const doors = {};
   function addDoor(id, hinge, openAngle) {
@@ -113,8 +125,11 @@ export function createScene(container) {
     for (let i = 0; i < 5; i++) {
       bx(0.045, gh - 0.16, 0.04, white, 0.08 + i * (gw - 0.24) / 4, (gh + 0.22) / 2, 0, hinge);
     }
-    sph(0.09, 0x2e7d32, gw * 0.55, 0.72, 0.05, hinge);
-    sph(0.045, 0xc62828, gw * 0.55 + 0.08, 0.66, 0.07, hinge);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), mat(0x1b6b32));
+    wreath.position.set(gw * 0.52, 0.7, 0.07); hinge.add(wreath);
+    bx(0.12, 0.1, 0.04, 0xc62828, gw * 0.52, 0.52, 0.1, hinge);
+    bx(0.06, 0.14, 0.04, 0xc62828, gw * 0.58, 0.42, 0.11, hinge);
+    bx(0.06, 0.14, 0.04, 0xc62828, gw * 0.46, 0.42, 0.11, hinge);
     addDoor('GARDEN', hinge, 1.35);
   }
 
@@ -136,73 +151,186 @@ export function createScene(container) {
   banner.position.set(0, 1.78, (BOUNDS.gate.minZ + BOUNDS.gate.maxZ) / 2 + 0.16);
   scene.add(banner);
 
-  // 크리스마스 트리 (JAZZ 밝기)
-  const treeX = -0.15, treeZ = -1.05;
-  cyl(0.16, 0.2, 0.55, C.trunk, treeX, 0.32, treeZ);
-  cone(1.35, 1.35, C.pine, treeX, 1.15, treeZ);
-  cone(1.02, 1.15, C.pineLite, treeX, 1.85, treeZ);
-  cone(0.62, 0.85, C.pine, treeX, 2.45, treeZ);
-  cone(0.28, 0.22, 0xf7fbff, treeX, 2.82, treeZ);
-  sph(0.1, 0, treeX, 3.05, treeZ, scene, treeGlow);
-  for (let i = 0; i < 28; i++) {
-    const h = 0.7 + (i % 7) * 0.28;
-    const r = 1.15 - (i % 7) * 0.14;
-    const a = i * 0.9;
-    sph(0.07, 0, treeX + Math.cos(a) * r, h, treeZ + Math.sin(a) * r, scene, ornamentMats[i % ornamentMats.length]);
+  // 크리스마스 트리 (JAZZ 밝기). 장식은 색별로 인스턴스한다.
+  const treeX = 0.15, treeZ = -2.6;
+  cyl(0.22, 0.28, 0.7, C.trunk, treeX, 0.38, treeZ);
+  cone(1.75, 1.6, C.pine, treeX, 1.4, treeZ);
+  cone(1.32, 1.35, C.pineLite, treeX, 2.25, treeZ);
+  cone(0.86, 1.1, C.pine, treeX, 3.05, treeZ);
+  cone(0.38, 0.3, 0xf7fbff, treeX, 3.5, treeZ);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), treeGlow);
+  star.position.set(treeX, 3.78, treeZ); star.scale.set(1, 1.4, 1); scene.add(star);
+  const ornamentSpots = ornamentMats.map(() => []);
+  const garland = [];
+  for (let i = 0; i < 64; i++) {
+    const row = i % 8;
+    const h = 0.95 + row * 0.32;
+    const r = 1.5 - row * 0.15;
+    const a = i * 0.7;
+    const x = treeX + Math.cos(a) * r, y = h, z = treeZ + Math.sin(a) * r;
+    ornamentSpots[i % ornamentMats.length].push({ x, y, z, s: 0.08 });
+    if (i % 2 === 0) garland.push(new THREE.Vector3(x, y + 0.03, z));
   }
-  for (const [dx, dz] of [[-0.55, 0.35], [0.45, 0.42], [0.05, 0.7]]) {
-    const gift = [0xc62828, 0x2e7d32, 0xf9a825][Math.abs((dx * 10) | 0) % 3];
-    bx(0.32, 0.28, 0.32, gift, treeX + dx, 0.2, treeZ + dz);
-    bx(0.06, 0.3, 0.34, 0xfff3c4, treeX + dx, 0.2, treeZ + dz);
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(garland), new THREE.LineBasicMaterial({ color: 0xf4d35e })));
+  const ball = new THREE.SphereGeometry(1, 10, 8);
+  const place = new THREE.Matrix4();
+  ornamentSpots.forEach((spots, color) => {
+    const mesh = new THREE.InstancedMesh(ball, ornamentMats[color], spots.length);
+    spots.forEach((pt, i) => { place.makeScale(pt.s, pt.s, pt.s); place.setPosition(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place); });
+    scene.add(mesh);
+  });
+  const giftColors = [0xc62828, 0x2e7d32, 0xf9a825].map(c => mat(c));
+  const giftSpots = giftColors.map(() => []);
+  const ribbonSpots = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i * 0.9, rad = 1.15 + (i % 3) * 0.35;
+    giftSpots[i % 3].push({ x: treeX + Math.cos(a) * rad, z: treeZ + Math.sin(a) * rad * 0.75, s: 0.28 + (i % 2) * 0.08 });
   }
+  giftSpots[0].push({ x: -3.2, z: 0.4, s: 0.34 });
+  giftSpots[1].push({ x: 3.4, z: -0.2, s: 0.3 });
+  const giftGeo = new THREE.BoxGeometry(1, 0.8, 1);
+  giftSpots.forEach((spots, color) => {
+    const mesh = new THREE.InstancedMesh(giftGeo, giftColors[color], spots.length);
+    spots.forEach((pt, i) => {
+      place.makeScale(pt.s, pt.s, pt.s); place.setPosition(pt.x, pt.s * 0.4, pt.z); mesh.setMatrixAt(i, place);
+      ribbonSpots.push(pt);
+    });
+    scene.add(mesh);
+  });
+  const ribbons = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.9, 1.05), mat(0xfff3c4), ribbonSpots.length);
+  ribbonSpots.forEach((pt, i) => { place.makeScale(pt.s, pt.s, pt.s); place.setPosition(pt.x, pt.s * 0.4, pt.z); ribbons.setMatrixAt(i, place); });
+  scene.add(ribbons);
 
-  // 가로등 + 스트링 라이트 (GARDEN 밝기, 같은 재질)
-  function streetLamp(x, z, h = 1.55) {
-    cyl(0.045, 0.06, h, C.post, x, h / 2, z);
-    bx(0.22, 0.1, 0.22, 0, x, h + 0.02, z, scene, lampGlow);
-    sph(0.07, 0, x, h - 0.02, z, scene, lampGlow);
+  // 가로등( steady GARDEN ) + 반짝이는 스트링 라이트
+  function streetLamp(x, z, h = 1.7) {
+    cyl(0.05, 0.07, h, C.post, x, h / 2, z);
+    bx(0.26, 0.12, 0.26, 0, x, h + 0.02, z, scene, lampGlow);
+    sph(0.08, 0, x, h - 0.02, z, scene, lampGlow);
   }
-  for (const [x, z] of [[inside.minX + 0.45, inside.minZ + 0.45], [inside.maxX - 0.45, inside.minZ + 0.45],
-    [inside.minX + 0.45, inside.maxZ - 0.55], [inside.maxX - 0.45, inside.maxZ - 0.55],
-    [-1.15, 3.5], [1.15, 5.15]]) streetLamp(x, z);
+  for (const [x, z] of [[inside.minX + 0.7, inside.minZ + 0.7], [inside.maxX - 0.7, inside.minZ + 0.7],
+    [inside.minX + 0.7, inside.maxZ - 0.8], [inside.maxX - 0.7, inside.maxZ - 0.8],
+    [inside.minX + 0.7, -3.2], [inside.maxX - 0.7, -3.2],
+    [-1.35, 3.4], [1.35, 5.2], [-1.35, 7.2], [1.35, 8.2]]) streetLamp(x, z);
 
   const bulbSpots = [];
-  function drape(x0, z0, x1, z1, y = 1.05, droop = 0.28) {
-    const n = 18, pts = [];
+  function drape(x0, z0, x1, z1, y = 1.15, droop = 0.28) {
+    const n = 22, pts = [];
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
       const yy = y - droop * 4 * t * (1 - t);
       pts.push(new THREE.Vector3(x, yy, z));
-      if (i % 2 === 0) bulbSpots.push(x, yy - 0.05, z);
+      if (i % 2 === 0) bulbSpots.push({ x, y: yy - 0.05, z });
     }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2a3140 })));
   }
-  drape(inside.minX, inside.maxZ, gate.minX - 0.05, inside.maxZ, 0.95, 0.16);
-  drape(gate.maxX + 0.05, inside.maxZ, inside.maxX, inside.maxZ, 0.95, 0.16);
-  drape(inside.minX, inside.minZ, inside.maxX, inside.minZ, 1.05, 0.34);
-  drape(inside.minX, inside.minZ, inside.minX, inside.maxZ, 1.02, 0.3);
-  drape(inside.maxX, inside.minZ, inside.maxX, inside.maxZ, 1.02, 0.3);
-  drape(-2.2, 0.2, 2.3, -0.4, 1.7, 0.45);
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), lampGlow, bulbSpots.length / 3);
-  const mtx = new THREE.Matrix4();
-  for (let i = 0; i < bulbSpots.length; i += 3) {
-    mtx.makeTranslation(bulbSpots[i], bulbSpots[i + 1], bulbSpots[i + 2]);
-    bulbs.setMatrixAt(i / 3, mtx);
+  function arch(z) {
+    const n = 16, pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = -1.6 + 3.2 * t;
+      const y = Math.sin(Math.PI * t) * 1.65 + 0.08;
+      pts.push(new THREE.Vector3(x, y, z));
+      if (i % 2 === 0) bulbSpots.push({ x, y: y - 0.05, z });
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2a3140 })));
   }
-  scene.add(bulbs);
+  drape(inside.minX, inside.maxZ, gate.minX - 0.05, inside.maxZ, 1.05, 0.18);
+  drape(gate.maxX + 0.05, inside.maxZ, inside.maxX, inside.maxZ, 1.05, 0.18);
+  drape(inside.minX, inside.minZ, inside.maxX, inside.minZ, 1.2, 0.4);
+  drape(inside.minX, inside.minZ, inside.minX, inside.maxZ, 1.15, 0.35);
+  drape(inside.maxX, inside.minZ, inside.maxX, inside.maxZ, 1.15, 0.35);
+  drape(-4.2, -0.4, 4.4, -1.2, 2.15, 0.55);
+  drape(treeX - 1.6, treeZ + 0.2, treeX + 1.6, treeZ - 0.3, 2.4, 0.35);
+  for (const z of [3.15, 5.15, 7.15]) arch(z);
+  const bulbGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  stringMats.forEach((material, color) => {
+    const spots = bulbSpots.filter((_, i) => i % stringMats.length === color);
+    const mesh = new THREE.InstancedMesh(bulbGeo, material, spots.length);
+    spots.forEach((pt, i) => { place.makeTranslation(pt.x, pt.y, pt.z); mesh.setMatrixAt(i, place); });
+    scene.add(mesh);
+  });
 
-  // 눈 모자를 씌운 덤불
-  for (const [x, z, s] of [[-3.6, -2.6, 0.7], [3.5, -2.4, 0.62], [-3.3, 0.2, 0.5], [3.4, 0.15, 0.55]]) {
-    sph(0.38 * s, C.pine, x, 0.28 * s, z);
-    sph(0.22 * s, 0xf7fbff, x, 0.55 * s, z);
+  // 가장자리 눈 덮인 소나무 숲
+  let seed = 19;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pines = [];
+  function addPine(x, z, s) {
+    if (x < inside.minX + 0.45 || x > inside.maxX - 0.45 || z < inside.minZ + 0.4 || z > inside.maxZ - 0.5) return;
+    if (Math.abs(x) < 2.05 && z > -1.15) return;
+    if (Math.hypot(x - treeX, z - treeZ) < 2.85) return;
+    pines.push({ x, z, s });
   }
-  const benchZ = 0.55;
-  for (const x of [-2.15, 2.15]) {
-    bx(0.9, 0.08, 0.36, 0x8d6a45, x, 0.32, benchZ);
-    bx(0.9, 0.06, 0.34, 0xf4f7fb, x, 0.38, benchZ);
-    bx(0.08, 0.28, 0.08, 0x5d4037, x - 0.36, 0.16, benchZ);
-    bx(0.08, 0.28, 0.08, 0x5d4037, x + 0.36, 0.16, benchZ);
+  for (let x = inside.minX + 1.1; x <= inside.maxX - 1; x += 1.45) {
+    addPine(x, inside.minZ + 0.95, 0.55 + (Math.abs(Math.round(x)) % 3) * 0.22);
+    addPine(x + 0.35, inside.minZ + 2.15, 0.78 + (Math.abs(Math.round(x)) % 2) * 0.2);
+  }
+  for (let z = inside.minZ + 1.3; z <= inside.maxZ - 1.3; z += 1.35) {
+    addPine(inside.minX + 1.05, z, 0.62 + (Math.abs(Math.round(z)) % 3) * 0.18);
+    addPine(inside.minX + 2.35, z + 0.2, 0.9);
+    addPine(inside.maxX - 1.05, z, 0.66 + (Math.abs(Math.round(z)) % 2) * 0.2);
+    addPine(inside.maxX - 2.4, z - 0.15, 0.95);
+  }
+  for (let i = 0; i < 8; i++) addPine((i < 4 ? -1 : 1) * (2.6 + rnd() * 4.5), inside.maxZ - 1.15 - rnd() * 0.4, 0.5 + rnd() * 0.4);
+  function pile(geometry, material, items, put) {
+    const mesh = new THREE.InstancedMesh(geometry, material, items.length);
+    items.forEach((item, i) => { put(place, item); mesh.setMatrixAt(i, place); });
+    scene.add(mesh);
+  }
+  const trunkMat = mat(C.trunk), pineMat = mat(C.pine), pineLite = mat(C.pineLite), snowMat = mat(0xf7fbff);
+  pile(new THREE.CylinderGeometry(0.08, 0.1, 1, 8), trunkMat, pines, (m, p) => {
+    m.makeScale(p.s, p.s * 0.7, p.s); m.setPosition(p.x, p.s * 0.35, p.z);
+  });
+  pile(new THREE.ConeGeometry(0.7, 1, 8), pineMat, pines, (m, p) => {
+    m.makeScale(p.s, p.s * 0.95, p.s); m.setPosition(p.x, p.s * 0.95, p.z);
+  });
+  pile(new THREE.ConeGeometry(0.5, 0.8, 8), pineLite, pines, (m, p) => {
+    m.makeScale(p.s, p.s * 0.9, p.s); m.setPosition(p.x, p.s * 1.45, p.z);
+  });
+  pile(new THREE.ConeGeometry(0.22, 0.28, 8), snowMat, pines, (m, p) => {
+    m.makeScale(p.s, p.s, p.s); m.setPosition(p.x, p.s * 1.85, p.z);
+  });
+
+  function snowman(x, z, s) {
+    sph(0.32 * s, 0xf7fbff, x, 0.32 * s, z);
+    sph(0.22 * s, 0xf7fbff, x, 0.72 * s, z);
+    sph(0.15 * s, 0xf4f7fb, x, 1.02 * s, z);
+    cyl(0.16 * s, 0.16 * s, 0.05 * s, 0x222222, x, 1.16 * s, z);
+    cyl(0.09 * s, 0.1 * s, 0.22 * s, 0x222222, x, 1.28 * s, z);
+    bx(0.05 * s, 0.18 * s, 0.34 * s, 0xc62828, x, 0.78 * s, z);
+    sph(0.045 * s, 0xe65100, x, 1.02 * s, z + 0.14 * s);
+    sph(0.03 * s, 0x222222, x - 0.05 * s, 1.08 * s, z + 0.1 * s);
+    sph(0.03 * s, 0x222222, x + 0.05 * s, 1.08 * s, z + 0.1 * s);
+    for (const y of [0.42, 0.58]) sph(0.035 * s, 0x222222, x, y * s, z + 0.28 * s);
+    cyl(0.02 * s, 0.02 * s, 0.4 * s, 0x6b4226, x - 0.28 * s, 0.72 * s, z);
+    cyl(0.02 * s, 0.02 * s, 0.4 * s, 0x6b4226, x + 0.28 * s, 0.72 * s, z);
+  }
+  snowman(-4.8, 0.15, 1.15);
+  snowman(6.2, -4.4, 0.9);
+
+  const canes = [];
+  for (let i = 0; i < 8; i++) canes.push({ x: i % 2 ? 1.28 : -1.28, z: 2.9 + i * 0.72, h: 0.85 });
+  canes.push({ x: treeX - 1.5, z: treeZ + 1.3, h: 0.7 }, { x: treeX + 1.6, z: treeZ + 1.1, h: 0.75 });
+  const caneWhite = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), mat(0xf7f7f7), canes.length);
+  const caneRed = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), mat(0xc62828), canes.length * 3);
+  const caneHook = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.28, 8), mat(0xc62828), canes.length);
+  const hookQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  canes.forEach((c, i) => {
+    place.makeScale(1, c.h, 1); place.setPosition(c.x, c.h / 2, c.z); caneWhite.setMatrixAt(i, place);
+    for (let b = 0; b < 3; b++) {
+      place.makeScale(1, 1, 1); place.setPosition(c.x, 0.18 + b * 0.22, c.z); caneRed.setMatrixAt(i * 3 + b, place);
+    }
+    place.compose(new THREE.Vector3(c.x + 0.1, c.h + 0.02, c.z), hookQ, new THREE.Vector3(1, 1, 1));
+    caneHook.setMatrixAt(i, place);
+  });
+  scene.add(caneWhite, caneRed, caneHook);
+
+  const benchZ = 0.35;
+  for (const x of [-3.3, 3.5]) {
+    bx(1.05, 0.08, 0.38, 0x8d6a45, x, 0.32, benchZ);
+    bx(1.05, 0.06, 0.36, 0xf4f7fb, x, 0.38, benchZ);
+    bx(0.08, 0.28, 0.08, 0x5d4037, x - 0.42, 0.16, benchZ);
+    bx(0.08, 0.28, 0.08, 0x5d4037, x + 0.42, 0.16, benchZ);
   }
 
   const bear = createBear();
@@ -228,12 +356,12 @@ export function createScene(container) {
   bx(0.08, 0.16, 0.05, C.scarf, 0.02, 0.42, 0.12, bearRoot);
   cyl(0.16, 0.16, 0.02, 0x1b2433, 0, 0.01, 0, bearRoot, mat(0x1b2433, { transparent: true, opacity: 0.28 }));
 
-  const SNOW_MAX = 700;
+  const SNOW_MAX = 1100;
   const snowPos = new Float32Array(SNOW_MAX * 3);
   for (let i = 0; i < SNOW_MAX; i++) {
-    snowPos[i * 3] = (Math.random() - 0.5) * 16;
-    snowPos[i * 3 + 1] = Math.random() * 6;
-    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+    snowPos[i * 3] = (Math.random() - 0.5) * 24;
+    snowPos[i * 3 + 1] = Math.random() * 7;
+    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
@@ -254,11 +382,11 @@ export function createScene(container) {
     edge.position.copy(pick.position); edge.visible = false; scene.add(edge);
     meshes[id] = { pick, edge, glow, light, sync };
   }
-  const treeLight = new THREE.PointLight(0xffd8a0, 0, 8, 1.4);
-  treeLight.position.set(treeX, 1.8, treeZ); scene.add(treeLight);
-  const gardenLight = new THREE.PointLight(0xffc27a, 0, 12, 1.6);
-  gardenLight.position.set(0, 1.7, 0.2); scene.add(gardenLight);
-  addPick('JAZZ', 2.3, 3.1, 2.3, treeX, 1.55, treeZ, treeGlow, treeLight, ornamentMats);
+  const treeLight = new THREE.PointLight(0xffd8a0, 0, 14, 1.4);
+  treeLight.position.set(treeX, 2.4, treeZ); scene.add(treeLight);
+  const gardenLight = new THREE.PointLight(0xffc27a, 0, 26, 1.5);
+  gardenLight.position.set(0, 2.2, -1); scene.add(gardenLight);
+  addPick('JAZZ', 3.2, 4.2, 3.2, treeX, 2.1, treeZ, treeGlow, treeLight);
   addPick('GARDEN', gw - 0.4, 0.7, gd - 0.3, 0, 0.45, (inside.minZ + inside.maxZ) / 2, lampGlow, gardenLight);
 
   const joy = { x: 0, y: 0 };
@@ -283,9 +411,9 @@ export function createScene(container) {
       for (let i = 0; i < count; i++) {
         snowPos[i * 3 + 1] -= speed * dt;
         if (snowPos[i * 3 + 1] < 0) {
-          snowPos[i * 3] = (Math.random() - 0.5) * 16;
-          snowPos[i * 3 + 1] = 4.2 + Math.random() * 2.2;
-          snowPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+          snowPos[i * 3] = (Math.random() - 0.5) * 24;
+          snowPos[i * 3 + 1] = 5 + Math.random() * 2.4;
+          snowPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
         }
       }
       snowGeo.attributes.position.needsUpdate = true;
@@ -302,6 +430,14 @@ export function createScene(container) {
       m.glow.emissiveIntensity = intensity;
       m.light.intensity = m.shown / 100 * 11 + m.flash * 5;
       if (m.sync) for (const mat of m.sync) mat.emissiveIntensity = intensity;
+    }
+    const jazzLevel = (meshes.JAZZ?.shown ?? 0) / 100;
+    const gardenLevel = (meshes.GARDEN?.shown ?? 0) / 100;
+    const time = clock.elapsedTime;
+    for (const item of twinkles) {
+      const level = item.zone === 'JAZZ' ? jazzLevel : gardenLevel;
+      const wave = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * item.rate + item.phase));
+      item.mat.emissiveIntensity = level * item.amount * wave;
     }
     controls.update();
     renderer.render(scene, camera);

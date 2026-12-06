@@ -55,11 +55,17 @@ if (isRehearsal) {
 // 음악: 브라우저 규칙상 버튼을 눌러야 소리가 난다
 const audio = createAudio();
 const control = startControl({ link, view, audio });
+audio.onTitle = (title) => { $('carolTitle').textContent = title; };
+$('carolVol').addEventListener('input', () => {
+  audio.setVolume(Number($('carolVol').value) / 100);
+  $('carolVolVal').textContent = $('carolVol').value;
+});
 $('sound').addEventListener('click', async () => {
   if (!control.canOperate()) return;
   await audio.toggle();
   if (!control.canOperate()) audio.setAccess(false);
-  $('sound').textContent = audio.on ? '소리 끄기' : '소리 켜기';
+  $('sound').textContent = audio.on ? '캐럴 끄기' : '캐럴 켜기';
   $('sound').classList.toggle('on', audio.on);
+  $('carolTitle').textContent = audio.title;
 });
 window.audio = audio;   // 시험용

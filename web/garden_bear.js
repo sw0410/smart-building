@@ -2,9 +2,9 @@
 // 좌표: +x 오른쪽, +z 문 밖 길, -z 정원 안. joy y 양수는 안쪽(-z)으로 걷는다.
 
 export const BOUNDS = {
-  inside: { minX: -5.2, maxX: 5.2, minZ: -4.3, maxZ: 1.45 },
-  outside: { minX: -1.45, maxX: 1.45, minZ: 2.05, maxZ: 6.1 },
-  gate: { minX: -0.7, maxX: 0.7, minZ: 1.45, maxZ: 2.05 },
+  inside: { minX: -9.2, maxX: 9.2, minZ: -8.4, maxZ: 1.55 },
+  outside: { minX: -1.7, maxX: 1.7, minZ: 2.25, maxZ: 9.0 },
+  gate: { minX: -0.9, maxX: 0.9, minZ: 1.55, maxZ: 2.25 },
 };
 
 export const WALK_SPEED = 2.35;
@@ -27,7 +27,7 @@ export function canOccupy(x, z, open, home) {
 export function createBear() {
   return {
     x: 0,
-    z: 4.4,
+    z: 6.4,
     home: 'outside',
     open: false,
     wave: 0,

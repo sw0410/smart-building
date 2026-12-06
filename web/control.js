@@ -143,7 +143,7 @@ export function startControl({ link, view, audio }) {
     $('lockAccess').disabled = !state.connected;
     $('sound').disabled = !state.allowed;
     audio?.setAccess?.(state.allowed);
-    $('sound').textContent = audio?.on ? '소리 끄기' : '소리 켜기';
+    $('sound').textContent = audio?.on ? '캐럴 끄기' : '캐럴 켜기';
     $('sound').classList.toggle('on', !!audio?.on);
   }
   function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); }
