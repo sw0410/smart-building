@@ -3,7 +3,7 @@
 // setJoy / wave 는 곰, setSnow 는 내리는 눈, setLock('GARDEN') 은 정원 문.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BOUNDS, createBear, setGateOpen, stepBear, waveBear } from './garden_bear.js';
+import { BOUNDS, CABIN, createBear, setGateOpen, stepBear, waveBear } from './garden_bear.js';
 
 function nightSky() {
   const cv = document.createElement('canvas');
@@ -37,15 +37,15 @@ function nightSky() {
 }
 
 function distantNight(bx, cone, parent) {
-  const hill = 0x314562;
+  const hill = 0x5c7390;
   for (const [x, z, s] of [[-14, -18, 4.2], [2, -20, 5], [16, -17, 4], [-18, 11, 3.4]]) {
     cone(s, s * 0.42, hill, x, s * 0.08, z);
   }
   for (const [x, z] of [[-14, -15], [12, -14], [-18, 8], [16, 10]]) {
-    bx(1.8, 1.15, 1.3, 0x121820, x, 0.55, z);
-    cone(1.35, 0.75, 0x0e141c, x, 1.4, z);
+    bx(1.8, 1.15, 1.3, 0x3a4c66, x, 0.55, z);
+    cone(1.35, 0.75, 0x31445c, x, 1.4, z);
     bx(0.32, 0.38, 0.08, 0x3a2a14, x, 0.7, z + 0.68, parent, new THREE.MeshStandardMaterial({
-      color: 0x3a2a14, emissive: 0xffb060, emissiveIntensity: 0.55, roughness: 0.6,
+      color: 0x3a2a14, emissive: 0xffb060, emissiveIntensity: 0.7, roughness: 0.6,
     }));
   }
 }
@@ -62,24 +62,26 @@ export function createScene(container) {
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = nightSky();
-  scene.fog = new THREE.Fog(0x1a2740, 58, 128);
+  scene.fog = new THREE.Fog(0x2a3d58, 46, 118);
 
-  const FRUSTUM = 17.2, aspect = W / H;
+  const FRUSTUM = 11.2, aspect = W / H;
   const camera = new THREE.OrthographicCamera(-FRUSTUM * aspect / 2, FRUSTUM * aspect / 2, FRUSTUM / 2, -FRUSTUM / 2, 0.1, 280);
-  const TARGET = new THREE.Vector3(0, 2.4, 0.6);
-  camera.position.copy(TARGET).add(new THREE.Vector3(24, 20, 24));
+  const TARGET = new THREE.Vector3(0.1, 1.55, -0.6);
+  const HOME_OFFSET = new THREE.Vector3(15, 7.2, 17);
+  camera.position.copy(TARGET).add(HOME_OFFSET);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(TARGET);
   controls.enablePan = false;
   controls.minZoom = 0.7; controls.maxZoom = 2.6;
   controls.minAzimuthAngle = 0.05; controls.maxAzimuthAngle = Math.PI / 2 - 0.05;
-  controls.minPolarAngle = 0.65; controls.maxPolarAngle = 1.35;
+  controls.minPolarAngle = 0.55;
+  controls.maxPolarAngle = Math.PI / 2 - 0.18;
   controls.update();
-  scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x121820, 0.22));
-  const moon = new THREE.DirectionalLight(0xd5e4ff, 0.16); moon.position.set(8, 18, 6); scene.add(moon);
+  scene.add(new THREE.HemisphereLight(0xc5d4ea, 0x3a4558, 0.38));
+  const moon = new THREE.DirectionalLight(0xd5e4ff, 0.34); moon.position.set(8, 18, 6); scene.add(moon);
 
   const C = {
-    field: 0x4e5d72, snow: 0xb7c3d4, path: 0x9aa8b8, fence: 0xd9d3c8,
+    field: 0x73869c, snow: 0xd5dde6, path: 0xb7c3d0, fence: 0xd9d3c8,
     trunk: 0x6b4226, pine: 0x1f6b34, pineLite: 0x2f8f45, scarf: 0xc62828,
     fur: 0x8d5a32, snout: 0xe6c8a4, post: 0x2c3138,
   };
@@ -343,6 +345,8 @@ export function createScene(container) {
     if (x < inside.minX + 0.55 || x > inside.maxX - 0.55 || z < inside.minZ + 0.45 || z > inside.maxZ - 0.75) return;
     if (Math.abs(x) < 2.3 && z > treeZ - 0.4) return;
     if (Math.hypot(x - treeX, z - treeZ) < 5.6) return;
+    const cabin = BOUNDS.cabin;
+    if (x > cabin.minX - 0.35 && x < cabin.maxX + 0.35 && z > cabin.minZ - 0.2 && z < cabin.maxZ + 0.85) return;
     pines.push({ x, z, s });
   }
   for (let x = inside.minX + 1.1; x <= inside.maxX - 1; x += 1.45) {
@@ -391,6 +395,52 @@ export function createScene(container) {
   }
   snowman(-4.8, 0.15, 1.15);
   snowman(6.2, -4.4, 0.9);
+
+  // 광장 뒤 통나무집. 지붕은 용마루를 축으로 기울인 두 판. 창은 항상 따뜻하다.
+  // 곰 충돌 상자는 garden_bear.js 의 CABIN 과 같다.
+  {
+    const { x: cx, z: cz, w: CW, d: CD, h: CH } = CABIN;
+    const logA = 0x8a4e2a, logB = 0x6e3d1f;
+    const rows = 8, rowH = CH / rows;
+    for (let i = 0; i < rows; i++) {
+      bx(CW, rowH * 0.9, CD, i % 2 ? logA : logB, cx, rowH * (i + 0.5), cz);
+    }
+    bx(CW + 0.35, 0.1, CD + 0.28, 0xf4f7fb, cx, 0.06, cz);
+    const trim = 0x4a2e1c;
+    const winMat = new THREE.MeshStandardMaterial({
+      color: 0xffe0b0, emissive: 0xffa030, emissiveIntensity: 1.85, roughness: 0.32,
+    });
+    const frontZ = cz + CD / 2;
+    bx(0.62, 1.05, 0.08, 0x5a3218, cx - 1.35, 0.58, frontZ + 0.02);
+    bx(0.7, 1.12, 0.05, trim, cx - 1.35, 0.58, frontZ - 0.01);
+    for (const wx of [cx + 0.45, cx + 1.5]) {
+      bx(0.78, 0.7, 0.06, trim, wx, 0.92, frontZ + 0.01);
+      bx(0.62, 0.52, 0.08, 0xffd59a, wx, 0.92, frontZ + 0.05, scene, winMat);
+    }
+    bx(0.06, 0.62, 0.7, trim, cx + CW / 2 + 0.01, 0.95, cz - 0.15);
+    bx(0.08, 0.46, 0.52, 0xffd59a, cx + CW / 2 + 0.05, 0.95, cz - 0.15, scene, winMat);
+    const pitch = 0.46;
+    const rise = Math.tan(pitch) * (CD / 2);
+    const slopeLen = (CD / 2) / Math.cos(pitch) + 0.34;
+    const roofMat = mat(0xe7eef6);
+    for (const sign of [1, -1]) {
+      const gable = new THREE.Group();
+      gable.position.set(cx, CH + rise, cz);
+      gable.rotation.x = sign * pitch;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(CW + 0.7, 0.14, slopeLen), roofMat);
+      slab.position.set(0, 0.02, sign * (slopeLen / 2 - 0.02));
+      gable.add(slab);
+      scene.add(gable);
+    }
+    bx(CW + 0.55, 0.1, 0.22, 0xf7fbff, cx, CH + rise + 0.04, cz);
+    const chimX = cx + 1.55, chimZ = cz - 0.9;
+    const chimBase = CH + rise - Math.tan(pitch) * (cz - chimZ);
+    bx(0.4, 0.95, 0.4, 0x6d564c, chimX, chimBase + 0.4, chimZ);
+    bx(0.52, 0.1, 0.52, 0x4a403c, chimX, chimBase + 0.9, chimZ);
+    const windowLight = new THREE.PointLight(0xffb060, 1.35, 9, 2);
+    windowLight.position.set(cx + 0.7, 1.25, frontZ + 0.7);
+    scene.add(windowLight);
+  }
 
   const canes = [];
   for (let i = 0; i < 8; i++) canes.push({ x: i % 2 ? 1.28 : -1.28, z: 2.9 + i * 0.72, h: 0.85 });
@@ -451,19 +501,61 @@ export function createScene(container) {
   bearRoot.add(glowRing);
   cyl(0.34, 0.34, 0.02, 0x0c121c, 0, 0.015, 0, bearRoot, mat(0x0c121c, { transparent: true, opacity: 0.45 }));
 
-  const SNOW_MAX = 1100;
+  // 예전 점(0.07)보다 약 세 배 큰 부드러운 원. 직교 카메라는 점 크기를 픽셀로만 받으므로
+  // 월드 크기를 화면 픽셀로 바꾼다. 양은 슬라이더가 정하고, 최대 개수는 줄였다.
+  const SNOW_MAX = 280;
   const snowPos = new Float32Array(SNOW_MAX * 3);
+  const snowSize = new Float32Array(SNOW_MAX);
   for (let i = 0; i < SNOW_MAX; i++) {
     snowPos[i * 3] = (Math.random() - 0.5) * 24;
     snowPos[i * 3 + 1] = Math.random() * 7;
     snowPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+    snowSize[i] = 0.22 + Math.random() * 0.1;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  snowGeo.setAttribute('aSize', new THREE.BufferAttribute(snowSize, 1));
   snowGeo.setDrawRange(0, 0);
-  const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    color: 0xffffff, size: 0.07, transparent: true, opacity: 0.92, depthWrite: false,
-  }));
+  const flake = document.createElement('canvas');
+  flake.width = flake.height = 64;
+  const flakeCtx = flake.getContext('2d');
+  const flakeGrad = flakeCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  flakeGrad.addColorStop(0, 'rgba(255,255,255,1)');
+  flakeGrad.addColorStop(0.55, 'rgba(255,255,255,0.95)');
+  flakeGrad.addColorStop(0.78, 'rgba(255,255,255,0.45)');
+  flakeGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  flakeCtx.fillStyle = flakeGrad;
+  flakeCtx.fillRect(0, 0, 64, 64);
+  const flakeTex = new THREE.CanvasTexture(flake);
+  const drawSize = new THREE.Vector2();
+  renderer.getDrawingBufferSize(drawSize);
+  const flakeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: flakeTex },
+      uViewportHeight: { value: drawSize.y },
+    },
+    vertexShader: `
+      uniform float uViewportHeight;
+      attribute float aSize;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = aSize * projectionMatrix[1][1] * uViewportHeight * 0.5;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      void main() {
+        vec4 tex = texture2D(uMap, gl_PointCoord);
+        if (tex.a < 0.04) discard;
+        gl_FragColor = vec4(1.0, 1.0, 1.0, tex.a * 0.94);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  });
+  const snowPoints = new THREE.Points(snowGeo, flakeMat);
+  snowPoints.frustumCulled = false;
   snowPoints.visible = false;
   scene.add(snowPoints);
   let snowLevel = 0;
@@ -486,15 +578,20 @@ export function createScene(container) {
 
   const joy = { x: 0, y: 0 };
   let sway = false;
+  let orbitHold = 0;
   const sphOff = new THREE.Spherical(), off = new THREE.Vector3();
   const clock = new THREE.Clock();
+  controls.addEventListener('start', () => { orbitHold = 1e9; });
+  controls.addEventListener('end', () => { orbitHold = 4; });
   (function animate() {
     const dt = Math.min(clock.getDelta(), 0.05);
     requestAnimationFrame(animate);
+    if (orbitHold > 0 && orbitHold < 1e8) orbitHold = Math.max(0, orbitHold - dt);
     for (const d of Object.values(doors)) d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * 0.08;
     stepBear(bear, joy.x, joy.y, dt);
     const follow = new THREE.Vector3(bear.x * 0.22, TARGET.y, TARGET.z + bear.z * 0.12);
-    if (!sway) {
+    const userCamera = orbitHold > 0;
+    if (!userCamera) {
       const before = controls.target.clone();
       controls.target.lerp(follow, 0.045);
       camera.position.add(controls.target).sub(before);
@@ -517,7 +614,7 @@ export function createScene(container) {
       }
       snowGeo.attributes.position.needsUpdate = true;
     }
-    if (sway) {
+    if (sway && !userCamera) {
       off.copy(camera.position).sub(controls.target); sphOff.setFromVector3(off);
       sphOff.theta = Math.PI / 4 + 0.42 * Math.sin(clock.elapsedTime * 0.35);
       camera.position.copy(controls.target).add(off.setFromSpherical(sphOff));
@@ -603,5 +700,13 @@ export function createScene(container) {
     setJoy: (x, y) => { joy.x = x; joy.y = y; },
     wave: () => waveBear(bear),
     setSway: (v) => { sway = v; },
+    resetView: () => {
+      orbitHold = 0;
+      controls.target.copy(TARGET);
+      camera.position.copy(TARGET).add(HOME_OFFSET);
+      camera.zoom = 1;
+      camera.updateProjectionMatrix();
+      controls.update();
+    },
   };
 }

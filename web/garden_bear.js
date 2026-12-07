@@ -1,16 +1,26 @@
 // 곰 이동과 정원 문. Three.js를 쓰지 않아서 노드 시험에서도 그대로 돈다.
 // 좌표: +x 오른쪽, +z 문 밖 길, -z 정원 안. joy y 양수는 안쪽(-z)으로 걷는다.
 
+// 통나무집 발자국. pad 는 키운 곰이 벽에 파고들지 않게 더하는 여유.
+export const CABIN = { x: -0.35, z: -6.15, w: 5.2, d: 3.5, h: 1.7, pad: 0.62 };
+
 export const BOUNDS = {
   inside: { minX: -9.2, maxX: 9.2, minZ: -8.4, maxZ: 1.55 },
   outside: { minX: -1.7, maxX: 1.7, minZ: 2.25, maxZ: 9.0 },
   gate: { minX: -0.9, maxX: 0.9, minZ: 1.55, maxZ: 2.25 },
+  cabin: {
+    minX: CABIN.x - CABIN.w / 2 - CABIN.pad,
+    maxX: CABIN.x + CABIN.w / 2 + CABIN.pad,
+    minZ: CABIN.z - CABIN.d / 2 - CABIN.pad,
+    maxZ: CABIN.z + CABIN.d / 2 + CABIN.pad,
+  },
 };
 
 export const WALK_SPEED = 2.35;
 
 export function regionAt(x, z) {
-  const inside = BOUNDS.inside, outside = BOUNDS.outside, gate = BOUNDS.gate;
+  const inside = BOUNDS.inside, outside = BOUNDS.outside, gate = BOUNDS.gate, cabin = BOUNDS.cabin;
+  if (x >= cabin.minX && x <= cabin.maxX && z >= cabin.minZ && z <= cabin.maxZ) return 'cabin';
   if (x >= inside.minX && x <= inside.maxX && z >= inside.minZ && z <= inside.maxZ) return 'inside';
   if (x >= outside.minX && x <= outside.maxX && z >= outside.minZ && z <= outside.maxZ) return 'outside';
   if (x >= gate.minX && x <= gate.maxX && z > inside.maxZ && z < outside.minZ) return 'gate';
@@ -19,7 +29,7 @@ export function regionAt(x, z) {
 
 export function canOccupy(x, z, open, home) {
   const region = regionAt(x, z);
-  if (region === 'none') return false;
+  if (region === 'none' || region === 'cabin') return false;
   if (!open) return region === home;
   return region === 'inside' || region === 'outside' || region === 'gate';
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBear, regionAt, setGateOpen, stepBear, BOUNDS } from '../web/garden_bear.js';
+import { createBear, regionAt, canOccupy, setGateOpen, stepBear, BOUNDS } from '../web/garden_bear.js';
 import { createAccessGate, validAccess } from '../web/access.js';
 import { createMockAccess, MOCK_REGISTERED_UID, MOCK_REJECTED_UID } from '../web/mock_access.js';
 import { startControl } from '../web/control.js';
@@ -79,7 +79,7 @@ function dom(t) {
   }
   return { get, scope, presets, scopes, override, timers,
     advance(ms, intervals = true) { now += ms; flushTimeouts(); if (intervals) for (const fn of [...timers.values()]) fn(); flushTimeouts(); },
-    key(code, key = '') { for (const fn of listeners.get('keydown') ?? []) fn({ code, key, target: { tagName: 'DIV' }, preventDefault() {}, repeat: false }); },
+    key(code, key = '', tag = 'DIV') { for (const fn of listeners.get('keydown') ?? []) fn({ code, key, target: { tagName: tag }, preventDefault() {}, repeat: false }); },
   };
 }
 
@@ -87,10 +87,11 @@ function controller(t, customLink) {
   const h = dom(t), sent = [], visible = {}, locks = {};
   const link = customLink?.(h) ?? { kind: 'serial', connected: false, send: line => sent.push(JSON.parse(line)) };
   const audio = { on: false, allowed: false, setAccess(value) { this.allowed = value; if (!value) this.on = false; }, setZone() {} };
-  const seen = { snow: 0, joy: null, waves: 0 };
-  const view = { canvas: h.get('canvas'), pickAt() {}, setSway() {},
+  const seen = { snow: 0, joy: null, waves: 0, resets: 0, sway: false };
+  const view = { canvas: h.get('canvas'), pickAt() {}, setSway(v) { seen.sway = v; },
     setZone(id, state) { visible[id] = state; }, setLock(id, value) { locks[id] = value; },
-    setSnow(v) { seen.snow = v; }, setJoy(x, y) { seen.joy = { x, y }; }, wave() { seen.waves += 1; } };
+    setSnow(v) { seen.snow = v; }, setJoy(x, y) { seen.joy = { x, y }; }, wave() { seen.waves += 1; },
+    resetView() { seen.resets += 1; } };
   const control = startControl({ link, view, audio });
   const emit = message => link.onLine(JSON.stringify(message));
   const state = (node = 'JAZZ', patch = {}) => emit({ type: 'state', node, seq: 0, level: 25, target: 25, phase: 'done', ...patch });
@@ -333,6 +334,22 @@ test('bear is blocked by a locked gate, can enter when it opens, and stays insid
   assert.equal(regionAt(bear.x, bear.z), 'outside');
 });
 
+test('the cabin blocks the bear and the ground in front of it stays walkable', () => {
+  const bear = createBear();
+  setGateOpen(bear, true);
+  for (let i = 0; i < 200; i++) stepBear(bear, 0, 100, 0.05);
+  assert.equal(bear.home, 'inside');
+  assert.equal(regionAt(bear.x, bear.z), 'inside');
+  assert.ok(bear.z > BOUNDS.cabin.maxZ, 'stops on the plaza side of the cabin');
+  assert.equal(canOccupy(0, (BOUNDS.cabin.minZ + BOUNDS.cabin.maxZ) / 2, true, 'inside'), false);
+  const front = bear.z;
+  for (let i = 0; i < 30; i++) stepBear(bear, 100, 0, 0.05);
+  assert.ok(bear.x > 1.5);
+  assert.ok(bear.z >= front - 0.02);
+  assert.equal(regionAt(0, BOUNDS.inside.maxZ - 0.2), 'inside');
+  assert.equal(regionAt(0, 6.4), 'outside');
+});
+
 test('closing the gate while the bear is in the doorway sends it back outside', () => {
   const bear = createBear();
   setGateOpen(bear, true);
@@ -343,6 +360,25 @@ test('closing the gate while the bear is in the doorway sends it back outside', 
   assert.equal(regionAt(bear.x, bear.z), 'outside');
   for (let i = 0; i < 30; i++) stepBear(bear, 0, 100, 0.05);
   assert.equal(bear.home, 'outside');
+});
+
+test('R and the reset button restore the audience view', t => {
+  const h = controller(t);
+  h.get('autorot').checked = true;
+  h.get('autorot').dispatch('change');
+  assert.equal(h.seen.sway, true);
+  h.key('KeyR');
+  assert.equal(h.get('autorot').checked, false);
+  assert.equal(h.seen.sway, false);
+  assert.equal(h.seen.resets, 1);
+  h.get('autorot').checked = true;
+  h.get('autorot').dispatch('change');
+  h.get('resetView').dispatch('click');
+  assert.equal(h.get('autorot').checked, false);
+  assert.equal(h.seen.sway, false);
+  assert.equal(h.seen.resets, 2);
+  h.key('KeyR', 'r', 'INPUT');
+  assert.equal(h.seen.resets, 2, 'typing in a field does not reset the camera');
 });
 
 test('mock keyboard walks the bear and the snow slider works while locked', t => {

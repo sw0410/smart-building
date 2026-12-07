@@ -10,9 +10,12 @@
   .panel h3 { margin: 0 0 10px; font-weight: 500; }
   #view { position: relative; width: min(960px, calc(100vw - 72px)); border-radius: 8px; overflow: hidden; }
   #view canvas { display: block; width: 100%; height: auto; }
-  #stageReadout { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px;
-    padding: 10px 14px; border-radius: 10px; background: rgba(6, 10, 20, 0.78); color: #fff;
-    font-size: clamp(16px, 2.1vw, 28px); font-weight: 700; letter-spacing: 0.01em; pointer-events: none; }
+  #stageReadout { position: absolute; left: 8px; right: 8px; bottom: 8px; box-sizing: border-box;
+    display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 8px; background: rgba(6, 10, 20, 0.78); color: #fff;
+    font-size: clamp(12px, 1.55vw, 22px); font-weight: 700; line-height: 1.25; letter-spacing: 0;
+    white-space: nowrap; overflow: hidden; pointer-events: none; }
+  #stageReadout span { white-space: nowrap; }
   #stageReadout .shut { color: #ff8d8d; } #stageReadout .open { color: #8dffa8; }
   #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 960px; }
   #carolBox { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #ddd; }
@@ -93,7 +96,8 @@
     <h3>웹 (관제 화면)</h3>
     <div id="view"><div id="stageReadout" aria-live="polite"></div></div>
     <div id="chips"></div>
-    <label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="autorot"> 자동으로 천천히 둘러보기</label>
+    <label style="font-size:13px;display:inline-block;margin-top:8px"><input type="checkbox" id="autorot"> 자동으로 천천히 둘러보기</label>
+    <button type="button" id="resetView">시점 되돌리기 (R)</button>
     <div id="info"></div>
     <div id="ctl">
       <div id="scope">대상:
@@ -112,7 +116,7 @@
     <div id="snowCtl">
       눈 <input id="snow" type="range" min="0" max="100" value="0"> <b id="snowVal">0</b>
       <div id="snowNote">0은 눈 없음, 100은 많이 내림. B 가변저항과 이 슬라이더가 같은 값을 바꿉니다. 모의 모드에서도 슬라이더만으로 확인할 수 있습니다.</div>
-      <div id="bearNote">곰은 문 밖 길에서 시작합니다. 모의 모드: 방향키로 걷고 E로 손을 흔듭니다. 문이 잠기면 문턱에서 멈추고, 안에 있을 때 잠기면 안에 남습니다.</div>
+      <div id="bearNote">곰은 문 밖 길에서 시작합니다. 모의 모드: 방향키로 걷고 E로 손을 흔듭니다. 화면을 드래그하거나 휠로 돌려 보고, R 또는 시점 되돌리기로 돌아옵니다. 문이 잠기면 문턱에서 멈추고, 안에 있을 때 잠기면 안에 남습니다. 통나무집은 지나갈 수 없습니다.</div>
     </div>
   </div>
   <div id="boards"></div>

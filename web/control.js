@@ -319,6 +319,20 @@ export function startControl({ link, view, audio }) {
   document.querySelectorAll('input[name=scope]').forEach(r => r.addEventListener('change', renderAll));
 
   $('autorot').addEventListener('change', () => view.setSway($('autorot').checked));
+  function restoreView() {
+    $('autorot').checked = false;
+    view.setSway(false);
+    view.resetView?.();
+  }
+  $('resetView').addEventListener('click', restoreView);
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code !== 'KeyR') return;
+    e.preventDefault();
+    restoreView();
+  });
   $('lockAccess').addEventListener('click', () => access.lock());
   $('copyUid').addEventListener('click', async () => {
     const uid = access.snapshot().uid;
