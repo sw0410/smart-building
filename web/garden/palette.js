@@ -1,0 +1,23 @@
+// 동화책 장난감 디오라마. 밤은 달빛으로 남기고, 눈·나무·장식은 멀리서도 구분되게 한다.
+export const PALETTE = {
+  field: 0x6e849c,
+  snow: 0xf4efe4,
+  path: 0xc5ced6,
+  fence: 0xf7f3ea,
+  trunk: 0x6a3b22,
+  pine: 0x176b30,
+  pineLite: 0x2c8c44,
+  scarf: 0xd32f2f,
+  fur: 0x8d5a32,
+  snout: 0xf3d4b2,
+  post: 0x2c3138,
+  logA: 0x9a582e,
+  logB: 0x6b3a1c,
+  roof: 0xf7f4ee,
+  gold: 0xffe08a,
+  cream: 0xfff8ee,
+  giftRed: 0xc62828,
+  giftGreen: 0x1b7a38,
+  giftGold: 0xe8a020,
+  shadow: 0x101820,
+};

@@ -4,6 +4,7 @@
 import { SPACES, START, byId } from './spaces.js';
 import { createAccessGate } from './access.js';
 import { log } from './log.js';
+import { stageMarkup } from './stage_readout.js';
 
 export function startControl({ link, view, audio }) {
   const $ = (id) => document.getElementById(id);
@@ -47,7 +48,7 @@ export function startControl({ link, view, audio }) {
   function renderZone(s) {
     const z = zones[s.id];
     const sel = s.id === selected;
-    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z) });
+    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z), target: goalOf(z) });
     audio?.setZone(s.id, { level: z.level, online: z.online && access.allowed() });          // 조명이 켜진 만큼 음악 볼륨
     view.setLock?.(s.id, s.lock ? (access.allowed() ? 'open' : 'locked') : null);
     const chip = $('chip-' + s.id);
@@ -152,9 +153,9 @@ export function startControl({ link, view, audio }) {
     const jazz = zones.JAZZ, garden = zones.GARDEN;
     const pct = (z) => z?.online ? `${z.level}%` : '—';
     const open = access.allowed();
-    el.innerHTML = `<span class="${open ? 'open' : 'shut'}">${open ? '문 열림' : '문 잠김'}</span>`
-      + `<span>트리 ${pct(jazz)}</span><span>조명 ${pct(garden)}</span><span>눈 ${snow}%</span>`
-      + `<span>캐럴 ${audio?.on ? '켜짐' : '꺼짐'}</span>`;
+    el.innerHTML = stageMarkup({
+      open, jazz: pct(jazz), garden: pct(garden), snow, carolOn: !!audio?.on,
+    });
   }
   function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); renderStage(); }
 
