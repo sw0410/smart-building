@@ -6,10 +6,10 @@ function nightSky() {
   cv.height = 1024;
   const c = cv.getContext('2d');
   const g = c.createLinearGradient(0, 0, 0, 1024);
-  g.addColorStop(0, '#070b18');
-  g.addColorStop(0.45, '#142038');
-  g.addColorStop(0.78, '#243656');
-  g.addColorStop(1, '#314868');
+  g.addColorStop(0, '#0b0811');
+  g.addColorStop(0.45, '#1d1426');
+  g.addColorStop(0.78, '#36222e');
+  g.addColorStop(1, '#4a2f2c');
   c.fillStyle = g;
   c.fillRect(0, 0, 1024, 1024);
   let seed = 11;
@@ -40,7 +40,7 @@ function nightSky() {
 
 function distantNight(scene, kit) {
   const { cone, bx } = kit;
-  const hill = 0x627c98;
+  const hill = 0x55485e;
   for (const [x, z, s] of [[-14, -18, 4.2], [2, -20, 5], [16, -17, 4], [-18, 11, 3.4]]) {
     cone(s, s * 0.42, hill, x, s * 0.08, z, scene, kit.flat(hill));
   }
@@ -48,15 +48,15 @@ function distantNight(scene, kit) {
     color: 0xffe0b0, emissive: 0xffb060, emissiveIntensity: 0.9, roughness: 0.45,
   });
   for (const [x, z] of [[-14, -15], [12, -14], [-18, 8], [16, 10]]) {
-    bx(1.8, 1.15, 1.3, 0x3e5270, x, 0.55, z);
-    cone(1.35, 0.75, 0x354860, x, 1.4, z, scene, kit.flat(0x354860));
+    bx(1.8, 1.15, 1.3, 0x4c3a44, x, 0.55, z);
+    cone(1.35, 0.75, 0x3c2c38, x, 1.4, z, scene, kit.flat(0x3c2c38));
     bx(0.32, 0.38, 0.08, 0x3a2a14, x, 0.7, z + 0.68, scene, windowMat);
   }
 }
 
 export function addSky(scene, kit) {
   scene.background = nightSky();
-  scene.fog = new THREE.Fog(0x314868, 42, 120);
+  scene.fog = new THREE.Fog(0x3a2630, 42, 120);
   distantNight(scene, kit);
   const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(1.7, 18, 14), new THREE.MeshBasicMaterial({ color: 0xfff6e0 }));
   moonMesh.position.set(-18, 15, -12);

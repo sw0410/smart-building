@@ -20,17 +20,17 @@ export function createLightKit() {
     haloOf.set(material, halo);
     return material;
   }
-  const ornamentMats = [0xff4455, 0xffd54f, 0x66bb6a, 0x4fc3f7, 0xf48fb1].map((c, i) => glowMat(c, 'JAZZ', i * 1.25, 1.35 + i * 0.22));
-  const stringMats = [0xff5252, 0xffd54f, 0x69f0ae, 0x40c4ff, 0xff8a80].map((c, i) => glowMat(c, 'GARDEN', i * 0.85, 2.1 + i * 0.28));
+  const ornamentMats = [0xd8343f, 0xffd54f, 0x4caf6a, 0xffb347, 0xe8505a].map((c, i) => glowMat(c, 'JAZZ', i * 1.25, 1.35 + i * 0.22));
+  const stringMats = [0xffd38a, 0xffe9bf, 0xffb870, 0xfff2d6, 0xffc47e].map((c, i) => glowMat(c, 'GARDEN', i * 0.85, 2.1 + i * 0.28));
   return { treeGlow, lampGlow, twinkles, haloOf, ornamentMats, stringMats };
 }
 
 export function addFill(scene) {
-  scene.add(new THREE.HemisphereLight(0xd5e2f4, 0x3e4c60, 0.42));
+  scene.add(new THREE.HemisphereLight(0xe8e0e6, 0x4a3c48, 0.42));
   const moon = new THREE.DirectionalLight(0xe4eeff, 0.42);
   moon.position.set(8, 18, 6);
   scene.add(moon);
-  const rim = new THREE.DirectionalLight(0xffe2c0, 0.12);
+  const rim = new THREE.DirectionalLight(0xffd2a0, 0.2);
   rim.position.set(-10, 8, -6);
   scene.add(rim);
 }
