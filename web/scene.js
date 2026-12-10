@@ -16,12 +16,22 @@ import { createCameraRig } from './garden/camera_rig.js';
 import { createPulse } from './garden/pulse.js';
 
 export function createScene(container) {
-  const W = Math.min(960, container.clientWidth || 960);
-  const H = Math.round(W * 9 / 16);
-  container.style.height = H + 'px';
+  // 화면은 항상 16:9. 카드 너비를 따라 커지고 줄어든다 (정사영 카메라라 비율만 같으면 시점은 그대로).
+  const sizeOf = () => {
+    const w = Math.max(320, Math.round(container.clientWidth || 960));
+    return [w, Math.round(w * 9 / 16)];
+  };
+  const [W, H] = sizeOf();
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(W, H);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(W, H);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      const [w, h] = sizeOf();
+      const now = renderer.getSize(new THREE.Vector2());
+      if (now.x !== w || now.y !== h) renderer.setSize(w, h);
+    }).observe(container);
+  }
   if (THREE.ACESFilmicToneMapping) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;

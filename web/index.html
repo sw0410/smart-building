@@ -4,125 +4,347 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>미융소융 크리스마스 정원</title>
 <style>
-  body { font-family: sans-serif; background: #111; color: #eee; margin: 0; padding: 20px; }
-  .wrap { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
-  .panel { border: 1px solid #444; border-radius: 10px; padding: 14px; }
-  .panel h3 { margin: 0 0 10px; font-weight: 500; }
-  #view { position: relative; width: min(960px, calc(100vw - 72px)); border-radius: 8px; overflow: hidden; }
-  #view canvas { display: block; width: 100%; height: auto; }
-  #stageReadout { position: absolute; left: 8px; right: 8px; bottom: 8px; box-sizing: border-box;
-    display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 6px 12px; border-radius: 8px; background: rgba(6, 10, 20, 0.78); color: #fff;
-    font-size: clamp(12px, 1.55vw, 22px); font-weight: 700; line-height: 1.25; letter-spacing: 0;
-    white-space: nowrap; overflow: hidden; pointer-events: none; }
-  #stageReadout span { white-space: nowrap; }
-  #stageReadout .shut { color: #ff8d8d; } #stageReadout .open { color: #8dffa8; }
-  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 960px; }
-  #carolBox { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #ddd; }
+  :root {
+    --bg: #060a15;
+    --card: rgba(16, 24, 44, 0.72);
+    --card-2: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.09);
+    --line-2: rgba(255, 255, 255, 0.16);
+    --text: #eef2fb;
+    --muted: #94a2bc;
+    --gold: #ffd27a;
+    --gold-2: #f3b23f;
+    --red: #ff5f66;
+    --green: #5fd38a;
+    --ice: #a6d8ff;
+    --radius: 16px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(64, 98, 180, 0.35), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(150, 40, 60, 0.22), transparent 60%),
+      radial-gradient(1000px 700px at 50% 120%, rgba(30, 110, 70, 0.20), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  /* 화면 뒤로 천천히 내리는 눈 (정원 안의 눈과 별개, 장식) */
+  body::before {
+    content: ''; position: fixed; inset: -200px 0 0 0; pointer-events: none; z-index: 0; opacity: .5;
+    background-image:
+      radial-gradient(2px 2px at 20px 30px, #fff, transparent 60%),
+      radial-gradient(1.5px 1.5px at 120px 80px, #fff, transparent 60%),
+      radial-gradient(2.5px 2.5px at 200px 150px, #fff, transparent 60%),
+      radial-gradient(1.5px 1.5px at 60px 180px, #fff, transparent 60%),
+      radial-gradient(2px 2px at 160px 10px, #fff, transparent 60%);
+    background-size: 240px 200px;
+    animation: drift 18s linear infinite;
+  }
+  @keyframes drift { to { transform: translateY(200px); } }
+  @media (prefers-reduced-motion: reduce) { body::before, .garland i { animation: none !important; } }
+  body > * { position: relative; z-index: 1; }
+  [hidden] { display: none !important; }
+
+  /* ───── 전구 가랜드 ───── */
+  .garland { height: 30px; display: flex; justify-content: space-between; padding: 0 12px; overflow: hidden; }
+  .garland::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 14px;
+    border-bottom: 1.5px solid rgba(160, 175, 200, 0.35); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+  .garland i { width: 9px; height: 13px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; margin-top: 12px;
+    background: var(--c); box-shadow: 0 0 10px 2px var(--c); animation: twinkle 2.6s ease-in-out infinite;
+    animation-delay: calc(var(--i) * -0.37s); }
+  .garland i:nth-child(even) { margin-top: 17px; }
+  .garland i:nth-child(4n+1) { --c: #ff5f66; } .garland i:nth-child(4n+2) { --c: #ffd27a; }
+  .garland i:nth-child(4n+3) { --c: #5fd38a; } .garland i:nth-child(4n+4) { --c: #7cc4ff; }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: 0 0 2px 0 var(--c); } }
+
+  /* ───── 머리줄 ───── */
+  #topbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px;
+    max-width: 1640px; margin: 0 auto; padding: 6px 24px 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+    background: linear-gradient(145deg, #1e7a45, #0f4a2a); box-shadow: 0 6px 20px rgba(40, 180, 100, 0.25), inset 0 1px 0 rgba(255,255,255,.2); }
+  #topbar h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #fff 0%, #ffe6a8 55%, var(--gold) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 0; font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+  .conn { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #linkState { color: var(--muted); font-size: 13px; }
+  .carol { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); }
+  #carolBox { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   #carolBox input[type=range] { width: 90px; }
-  #carolTitle { color: #ffd27a; min-width: 8em; }
-  .chip { font-size: 13px; padding: 4px 10px; border-radius: 14px; border: 1px solid #555; background: #222; color: #ddd; cursor: pointer; }
-  .chip.sel { border-color: #fff; background: #3a3a3a; }
-  .chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: #666; }
-  #info { margin-top: 12px; font-size: 14px; line-height: 1.8; }
-  .tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; }
-  .ok { background: #1f4d2b; color: #9be59b; } .unknown { background: #5a2a2a; color: #ffb0b0; }
-  .virt { background: #333; color: #bbb; } .pend { background: #5a4a1f; color: #ffd27a; }
-  #ctl { margin-top: 8px; padding: 10px; border: 1px solid #333; border-radius: 8px; max-width: 540px; }
-  #ctl input[type=range], #snowCtl input[type=range] { width: 300px; vertical-align: middle; }
-  #snowCtl { margin-top: 8px; padding: 10px; border: 1px solid #333; border-radius: 8px; max-width: 540px; font-size: 14px; }
-  #snowNote, #bearNote { font-size: 12px; color: #aaa; margin-top: 4px; }
-  .joypad { display: grid; grid-template-columns: repeat(3, 42px); grid-template-areas: ". up ." "left wave right" ". down ."; gap: 4px; justify-content: center; margin: 8px auto; }
-  .joypad .up { grid-area: up; } .joypad .down { grid-area: down; } .joypad .left { grid-area: left; }
-  .joypad .right { grid-area: right; } .joypad .wave { grid-area: wave; }
-  #ctl.locked { opacity: 0.45; }
-  #ctlNote { font-size: 12px; color: #aaa; margin-top: 4px; }
-  #scope { margin-bottom: 8px; font-size: 14px; }
-  #scope label { margin-right: 12px; cursor: pointer; }
-  #alloff { background: #3a2222; border-color: #a55; }
+  #carolVolVal { color: var(--text); min-width: 2ch; font-variant-numeric: tabular-nums; }
+  #carolTitle { color: var(--gold); min-width: 9em; font-weight: 600; }
+
+  /* ───── 공통 요소 ───── */
+  button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; margin: 0; border-radius: 10px;
+    border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); color: var(--text); cursor: pointer;
+    transition: background .15s, border-color .15s, transform .08s, box-shadow .15s; }
+  button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); border-color: rgba(255,255,255,.28); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { cursor: not-allowed; opacity: .4; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #connect { background: linear-gradient(180deg, #2a5fd6, #1d47a8); border-color: #3d73ef; }
+  #sound { border-radius: 999px; padding: 7px 16px; }
+  #sound.on { background: linear-gradient(180deg, #d64545, #a62a2f); border-color: #ff7a7a; box-shadow: 0 0 18px rgba(255, 80, 90, .35); }
+  #sound::before { content: '♪ '; }
+  input[type=range] { accent-color: var(--gold); cursor: pointer; }
+  kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--muted); margin-left: 4px; }
+
+  .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid transparent; white-space: nowrap; }
+  .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .ok { background: rgba(95, 211, 138, .12); border-color: rgba(95, 211, 138, .35); color: #8ef0b0; }
+  .unknown { background: rgba(255, 95, 102, .12); border-color: rgba(255, 95, 102, .35); color: #ffb0b4; }
+  .virt { background: rgba(255,255,255,.06); border-color: var(--line-2); color: #c3cbe0; }
+  .pend { background: rgba(255, 210, 122, .12); border-color: rgba(255, 210, 122, .35); color: var(--gold); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+  .card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card h3 .ico { font-size: 15px; }
+
+  /* ───── 배치 ───── */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; max-width: 1640px; margin: 0 auto; padding: 0 24px; align-items: start; }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+
+  /* ───── 무대 ───── */
+  .stage { padding: 12px; }
+  #view { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0b1426;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 60px -20px rgba(0,0,0,.6); }
+  #view canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
+  #view::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(4, 8, 18, .55) 100%); }
+  #stageReadout { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; pointer-events: none;
+    display: flex; flex-wrap: nowrap; justify-content: center; gap: 10px; white-space: nowrap; overflow: hidden;
+    font-size: clamp(12px, 1.35vw, 21px); font-weight: 800; line-height: 1.2; }
+  #stageReadout span { display: inline-flex; align-items: center; gap: .45em; padding: .45em .95em; border-radius: 999px;
+    background: rgba(8, 12, 26, .72); border: 1px solid rgba(255,255,255,.12); color: #fff;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  #stageReadout span:nth-child(2)::before { content: '🎄'; }
+  #stageReadout span:nth-child(3)::before { content: '💡'; }
+  #stageReadout span:nth-child(4)::before { content: '❄️'; }
+  #stageReadout span:nth-child(5)::before { content: '🎵'; }
+  #stageReadout .shut { color: #ffd0d2; background: rgba(150, 30, 40, .72); border-color: rgba(255, 110, 120, .55); }
+  #stageReadout .shut::before { content: '🔒'; }
+  #stageReadout .open { color: #d6ffe3; background: rgba(25, 110, 60, .72); border-color: rgba(110, 230, 150, .55); }
+  #stageReadout .open::before { content: '🔓'; }
+
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 4px 2px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line-2); background: rgba(255,255,255,.04); color: #d8deec; }
+  .chip.sel { border-color: var(--gold); background: rgba(255, 210, 122, .12); color: #fff; box-shadow: 0 0 0 3px rgba(255, 210, 122, .12); }
+  .chip .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #666; box-shadow: 0 0 8px rgba(255, 200, 96, .6); }
   .chip .dot.pend { background: #ffb347 !important; animation: blink .6s infinite; }
   @keyframes blink { 50% { opacity: .2; } }
-  .board { width: 220px; text-align: center; }
-  #boards { display: flex; flex-direction: column; gap: 12px; }
-  .knobRow { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0; }
-  .knob { width: 64px; height: 64px; border-radius: 50%; background: #3a3a3a; border: 2px solid #777; position: relative; cursor: grab; touch-action: none; }
-  .knob::after { content: ''; position: absolute; left: 50%; top: 6px; width: 4px; height: 18px; margin-left: -2px; background: #ffd27a; border-radius: 2px; }
-  .knobVal { font-size: 13px; color: #ccc; text-align: left; }
-  .led { width: 48px; height: 48px; border-radius: 50%; margin: 8px auto; background: #ff3b3b; opacity: 0.08; border: 2px solid #844; }
-  .board p { margin: 6px 0; }
-  button { font-size: 14px; padding: 6px 11px; margin: 3px; border-radius: 8px; border: 1px solid #666; background: #2a2a2a; color: #eee; cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
-  .plug.off { background: #5a2a2a; border-color: #a55; }
-  #log { max-width: 820px; height: 150px; margin: 16px auto 0; overflow-y: auto; font: 12px monospace;
-         background: #000; border: 1px solid #444; padding: 6px; }
-  .to-board { color: #7fc8ff; } .to-web { color: #9be59b; } .note { color: #888; } .warn { color: #ff8a8a; }
-  #topbar { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; }
-  #topbar h1 { font-size: 18px; font-weight: 500; margin: 0 8px 0 0; }
-  #linkState { color: #aaa; }
-  [hidden] { display: none !important; }
-  #accessPanel { max-width: 820px; margin: 0 auto 14px; border-color: #875043; background: #211a18; }
-  #accessPanel.authorized { border-color: #4a8; background: #17231b; }
-  #accessPanel p { margin: 7px 0; font-size: 13px; line-height: 1.6; }
-  #accessMode { color: #aaa; font-size: 12px; margin-left: 8px; }
-  #accessUid { width: 180px; max-width: 45vw; background: #111; color: #eee; border: 1px solid #666; padding: 6px; font-family: monospace; }
+  .view-tools { display: flex; align-items: center; gap: 10px; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+  .switch input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 999px; position: relative;
+    background: rgba(255,255,255,.14); border: 1px solid var(--line-2); cursor: pointer; transition: background .2s; }
+  .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch input:checked { background: var(--green); border-color: var(--green); }
+  .switch input:checked::after { transform: translateX(14px); }
+  .ghost { background: transparent; }
+
+  /* ───── 정원 문 ───── */
+  #accessPanel { border-color: rgba(255, 95, 102, .35);
+    background: linear-gradient(180deg, rgba(120, 30, 40, .28), rgba(16, 24, 44, .72) 70%); }
+  #accessPanel.authorized { border-color: rgba(95, 211, 138, .4);
+    background: linear-gradient(180deg, rgba(30, 110, 60, .28), rgba(16, 24, 44, .72) 70%); }
+  .door-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .door-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none;
+    background: rgba(255, 95, 102, .15); border: 1px solid rgba(255, 95, 102, .35); }
+  .door-icon::before { content: '🔒'; }
+  #accessPanel.authorized .door-icon { background: rgba(95, 211, 138, .15); border-color: rgba(95, 211, 138, .4); }
+  #accessPanel.authorized .door-icon::before { content: '🔓'; }
+  .door-title { flex: 1; min-width: 0; }
+  .door-title b { display: block; font-size: 17px; }
+  #accessMode { color: var(--muted); font-size: 12px; }
+  #accessStatus { margin-top: 2px; }
+  #accessPanel p { margin: 6px 0; font-size: 13px; line-height: 1.6; }
+  #accessHint { color: #dfe5f2; }
+  #accessRemaining { color: #8ef0b0; }
+  #accessRemaining:empty { display: none; }
+  details { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 600; list-style: none; padding: 2px 0; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  .muted { color: var(--muted) !important; }
+  .uid-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .uid-row label { font-size: 12px; color: var(--muted); width: 100%; }
+  #accessUid { flex: 1; min-width: 0; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 9px;
+    font: 12px ui-monospace, monospace; }
+  #lockAccess { flex: none; }
+
+  /* ───── 조명 조작 ───── */
+  #info { font-size: 14px; line-height: 1.9; margin-bottom: 12px; }
+  #info b { font-size: 16px; }
+  #ctl { transition: opacity .2s; }
+  #ctl.locked { opacity: 0.45; }
+  #scope { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+  #scope label { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2);
+    cursor: pointer; color: #cfd6e6; font-weight: 600; transition: background .15s, border-color .15s; }
+  #scope label:has(input:checked) { background: rgba(255, 210, 122, .14); border-color: var(--gold); color: #fff; }
+  #scope label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+  #scope input { position: absolute; opacity: 0; pointer-events: none; }
+  #alloff { margin-left: auto; background: rgba(255, 95, 102, .12); border-color: rgba(255, 95, 102, .45); color: #ffc2c5; }
+  .meter { display: flex; align-items: center; gap: 12px; }
+  .meter-label { font-size: 12px; font-weight: 700; color: var(--muted); width: 2.6em; }
+  .meter input[type=range] { flex: 1; min-width: 0; }
+  .meter b { font-size: 22px; font-weight: 800; min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; }
+  #rngVal { color: var(--gold); }
+  #snowVal { color: var(--ice); }
+  #snow { accent-color: var(--ice); }
+  .presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .presets button { padding: 8px 0; }
+  #ctlNote, #snowNote, #bearNote { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+  #bearNote { padding-top: 10px; border-top: 1px solid var(--line); }
+
+  /* ───── 가상 장치 (모의·리허설) ───── */
+  #boards { max-width: 1640px; margin: 20px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+  #boards::before { content: '가상 장치 · 실물 보드 대신 브라우저에서 흉내'; grid-column: 1 / -1; font-size: 12px; font-weight: 700;
+    letter-spacing: .06em; color: var(--muted); }
+  .panel.board { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; text-align: center;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .board h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+  .board p { margin: 6px 0; color: #cfd6e6; }
+  .board button { margin: 3px; }
+  .led { width: 46px; height: 46px; border-radius: 50%; margin: 6px auto 8px; opacity: 0.08;
+    background: radial-gradient(circle at 35% 30%, #fff6d8, #ffc24a 40%, #e07b12 75%);
+    box-shadow: 0 0 22px 6px rgba(255, 190, 70, .8), 0 0 60px 12px rgba(255, 170, 40, .35); }
+  .knobRow { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0; }
+  .knob { width: 66px; height: 66px; border-radius: 50%; position: relative; cursor: grab; touch-action: none;
+    background: radial-gradient(circle at 35% 30%, #5b6478, #262b38 70%); border: 2px solid #6b7488;
+    box-shadow: 0 6px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2); }
+  .knob:active { cursor: grabbing; }
+  .knob::after { content: ''; position: absolute; left: 50%; top: 6px; width: 4px; height: 18px; margin-left: -2px; background: var(--gold); border-radius: 2px;
+    box-shadow: 0 0 8px var(--gold); }
+  .knobVal { font-size: 12px; color: var(--muted); text-align: left; }
+  .knobVal b { font-size: 18px; color: var(--text); }
+  .joypad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-areas: ". up ." "left wave right" ". down ."; gap: 5px; justify-content: center; margin: 10px auto; }
+  .joypad button { margin: 0; width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+  .joypad .up { grid-area: up; } .joypad .down { grid-area: down; } .joypad .left { grid-area: left; }
+  .joypad .right { grid-area: right; } .joypad .wave { grid-area: wave; border-radius: 50%; background: rgba(255, 210, 122, .15); border-color: rgba(255, 210, 122, .5); }
+  .plug.off { background: rgba(255, 95, 102, .2); border-color: rgba(255, 95, 102, .6); }
   .mock-keypad { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px auto; max-width: 180px; }
-  #accessRemaining { color: #9be59b; }
-  #sound.on { background: #1f4d2b; border-color: #4a8; }
+
+  /* ───── 통신 기록 ───── */
+  .logbox { max-width: 1640px; margin: 20px auto 28px; padding: 0 24px; border: 0; }
+  .logbox > summary { margin-bottom: 8px; }
+  #log { height: 170px; overflow-y: auto; font: 12px/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace;
+    background: rgba(0, 0, 0, .45); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .to-board { color: #7fc8ff; } .to-web { color: #8ef0b0; } .note { color: #7b869c; } .warn { color: #ff9a9a; }
+
+  @media (max-width: 1180px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+    #topbar { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  }
 </style>
 
-<div id="topbar">
-  <h1>미융소융 크리스마스 정원</h1>
-  <span id="mode" class="tag"></span>
-  <span id="aSource" class="tag unknown" hidden>A: 모의 노드(MOCK) · 실물 B/C 아님</span>
-  <button id="connect">A 보드 연결</button>
-  <span id="linkState"></span>
-  <button id="sound" disabled title="버튼을 눌러야 캐럴이 시작됩니다">캐럴 켜기</button>
-  <label id="carolBox">음량 <input id="carolVol" type="range" min="0" max="100" value="80"> <b id="carolVolVal">80</b>
-    <span id="carolTitle">Jingle Bells</span></label>
-</div>
-<section id="accessPanel" class="panel" aria-label="정원 문 RFID 인증">
-  <h3>정원 문 <span id="accessStatus" class="tag unknown" role="status">문 잠김</span><span id="accessMode">A 보드 · RFID</span></h3>
-  <p id="accessHint">A 보드를 연결한 뒤 등록 열쇠고리로 문을 열어 주세요. 키패드는 사용하지 않습니다.</p>
-  <p id="accessRemaining"></p>
-  <p id="readerStatus">RFID: 연결 대기</p>
-  <p id="keypadStatus">키패드: 배선 순서 보정과 PIN 설정 확인 필요</p>
-  <p><span id="pinProgress">입력 0자리</span> · <span id="pinAttempts">PIN 남은 시도 3회</span></p>
-  <p style="color:#aaa">지금은 등록 카드만 문을 엽니다. 같은 카드를 다시 대면 잠기고, 자동으로 다시 잠그지 않습니다.</p>
-  <label for="accessUid">최근 태그 UID</label> <input id="accessUid" readonly placeholder="태그를 찍으면 표시">
-  <button id="copyUid" disabled>UID 복사</button><button id="lockAccess" disabled>다시 잠금</button>
-</section>
-<div class="wrap">
-  <div class="panel">
-    <h3>웹 (관제 화면)</h3>
-    <div id="view"><div id="stageReadout" aria-live="polite"></div></div>
-    <div id="chips"></div>
-    <label style="font-size:13px;display:inline-block;margin-top:8px"><input type="checkbox" id="autorot"> 자동으로 천천히 둘러보기</label>
-    <button type="button" id="resetView">시점 되돌리기 (R)</button>
-    <div id="info"></div>
-    <div id="ctl">
-      <div id="scope">대상:
-        <label><input type="radio" name="scope" value="zone" checked> 이 구역</label>
-        <label><input type="radio" name="scope" value="floor"> 이 층</label>
-        <label><input type="radio" name="scope" value="all"> 건물 전체</label>
-        <button id="alloff">전체 소등</button>
-      </div>
-      밝기 <input id="rng" type="range" min="0" max="100" step="5"> <b id="rngVal">0</b>
-      <div>
-        <button data-lv="0">0</button><button data-lv="25">25</button><button data-lv="50">50</button>
-        <button data-lv="75">75</button><button data-lv="100">100</button>
-      </div>
-      <div id="ctlNote"></div>
-    </div>
-    <div id="snowCtl">
-      눈 <input id="snow" type="range" min="0" max="100" value="0"> <b id="snowVal">0</b>
-      <div id="snowNote">0은 눈 없음, 100은 많이 내림. B 가변저항과 이 슬라이더가 같은 값을 바꿉니다. 모의 모드에서도 슬라이더만으로 확인할 수 있습니다.</div>
-      <div id="bearNote">곰은 문 밖 길에서 시작합니다. 모의 모드: 방향키로 걷고 E로 손을 흔듭니다. 화면을 드래그하거나 휠로 돌려 보고, R 또는 시점 되돌리기로 돌아옵니다. 문이 잠기면 문턱에서 멈추고, 안에 있을 때 잠기면 안에 남습니다. 통나무집은 지나갈 수 없습니다.</div>
-    </div>
+<div class="garland" aria-hidden="true"></div>
+<header id="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🎄</span>
+    <div><h1>미융소융 크리스마스 정원</h1><p class="sub">Pico 2 W 세 대 · RFID 정원 문 · 3D 관제</p></div>
   </div>
-  <div id="boards"></div>
-</div>
-<div id="log"></div>
+  <div class="conn">
+    <span id="mode" class="tag"></span>
+    <span id="aSource" class="tag unknown" hidden>A: 모의 노드(MOCK) · 실물 B/C 아님</span>
+    <span id="linkState"></span>
+    <button id="connect">A 보드 연결</button>
+  </div>
+  <div class="carol">
+    <button id="sound" disabled title="버튼을 눌러야 캐럴이 시작됩니다">캐럴 켜기</button>
+    <label id="carolBox">음량 <input id="carolVol" type="range" min="0" max="100" value="80"> <b id="carolVolVal">80</b>
+      <span id="carolTitle">Jingle Bells</span></label>
+  </div>
+</header>
 
+<main class="layout">
+  <section class="card stage" aria-label="3D 정원">
+    <div id="view"><div id="stageReadout" aria-live="polite"></div></div>
+    <div class="stage-bar">
+      <div id="chips"></div>
+      <div class="view-tools">
+        <label class="switch"><input type="checkbox" id="autorot"> 자동으로 둘러보기</label>
+        <button type="button" id="resetView" class="ghost">시점 되돌리기<kbd>R</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section id="accessPanel" class="card" aria-label="정원 문 RFID 인증">
+      <div class="door-head">
+        <span class="door-icon" aria-hidden="true"></span>
+        <div class="door-title">
+          <b>정원 문</b>
+          <span id="accessMode">A 보드 · RFID</span>
+        </div>
+        <span id="accessStatus" class="tag unknown" role="status">문 잠김</span>
+      </div>
+      <p id="accessHint">A 보드를 연결한 뒤 등록 열쇠고리로 문을 열어 주세요. 키패드는 사용하지 않습니다.</p>
+      <p id="accessRemaining"></p>
+      <div class="uid-row">
+        <label for="accessUid">최근 태그 UID</label>
+        <input id="accessUid" readonly placeholder="태그를 찍으면 표시">
+        <button id="copyUid" disabled>복사</button><button id="lockAccess" disabled>다시 잠금</button>
+      </div>
+      <details>
+        <summary>리더 상태와 규칙</summary>
+        <p id="readerStatus">RFID: 연결 대기</p>
+        <p id="keypadStatus">키패드: 배선 순서 보정과 PIN 설정 확인 필요</p>
+        <p><span id="pinProgress">입력 0자리</span> · <span id="pinAttempts">PIN 남은 시도 3회</span></p>
+        <p class="muted">지금은 등록 카드만 문을 엽니다. 같은 카드를 다시 대면 잠기고, 자동으로 다시 잠그지 않습니다.</p>
+      </details>
+    </section>
+
+    <section class="card" aria-label="조명">
+      <h3><span class="ico">✨</span>조명</h3>
+      <div id="info"></div>
+      <div id="ctl">
+        <div id="scope">
+          <label><input type="radio" name="scope" value="zone" checked> 이 구역</label>
+          <label><input type="radio" name="scope" value="floor"> 이 층</label>
+          <label><input type="radio" name="scope" value="all"> 정원 전체</label>
+          <button id="alloff">전체 소등</button>
+        </div>
+        <div class="meter"><span class="meter-label">밝기</span><input id="rng" type="range" min="0" max="100" step="5"><b id="rngVal">0</b></div>
+        <div class="presets">
+          <button data-lv="0">0</button><button data-lv="25">25</button><button data-lv="50">50</button>
+          <button data-lv="75">75</button><button data-lv="100">100</button>
+        </div>
+        <div id="ctlNote"></div>
+      </div>
+    </section>
+
+    <section id="snowCtl" class="card" aria-label="눈과 곰">
+      <h3><span class="ico">❄️</span>눈 · 곰</h3>
+      <div class="meter"><span class="meter-label">눈</span><input id="snow" type="range" min="0" max="100" value="0"><b id="snowVal">0</b></div>
+      <div id="snowNote">0은 눈 없음, 100은 많이 내림. B 가변저항과 이 슬라이더가 같은 값을 바꿉니다.</div>
+      <div id="bearNote">곰은 문 밖 길에서 시작합니다. 모의 모드에서는 방향키로 걷고 E로 손을 흔듭니다. 화면을 드래그하거나 휠로 돌려 보고, R로 돌아옵니다. 문이 잠기면 문턱에서 멈추고, 안에 있을 때 잠기면 안에 남습니다.</div>
+    </section>
+  </aside>
+</main>
+
+<section id="boards" aria-label="가상 장치"></section>
+
+<details class="logbox" open>
+  <summary>통신 기록</summary>
+  <div id="log"></div>
+</details>
+
+<script>
+  document.querySelector('.garland').innerHTML =
+    Array.from({ length: 44 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+</script>
 <!-- Three.js는 lib/ 폴더에 들어 있어 인터넷 없이도 뜬다 -->
 <script type="importmap">
 { "imports": {

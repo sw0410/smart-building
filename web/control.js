@@ -86,7 +86,7 @@ export function startControl({ link, view, audio }) {
       $('ctlNote').textContent = 'A의 등록 열쇠고리로 정원 문을 열어 주세요. 연결과 UID 확인은 잠긴 상태에서도 가능합니다.';
     } else if (sc !== 'zone') {
       const names = targetsOf(sc).map(id => byId(id).name).join(', ');
-      $('ctlNote').textContent = `대상: ${sc === 'floor' ? where + ' 전체' : '건물 전체'} (${names}) · 실물 구역에만 명령이 나가고, 확인 불가 구역은 건너뜁니다.`;
+      $('ctlNote').textContent = `대상: ${sc === 'floor' ? where + ' 전체' : '정원 전체'} (${names}) · 실물 구역에만 명령이 나가고, 확인 불가 구역은 건너뜁니다.`;
     } else {
       $('ctlNote').textContent = locked ? '보드 소식이 없어 조작을 잠갔습니다. 연결되면 보드 값부터 다시 맞춥니다.'
         : s.physical ? '실물 구역: 보드가 적용을 보고해야 화면이 바뀝니다.'
