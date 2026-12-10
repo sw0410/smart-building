@@ -10,6 +10,9 @@
   @font-face { font-family: "Cormorant"; font-style: italic; font-weight: 500; font-display: swap; src: url(./lib/fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2"); }
   @font-face { font-family: "Cormorant"; font-style: italic; font-weight: 600; font-display: swap; src: url(./lib/fonts/cormorant-garamond-latin-600-italic.woff2) format("woff2"); }
 
+  /* 무대 모드용 둥근 한글 글꼴 Jua (SIL OFL). 무대 화면에 나오는 글자만 남겨 작게 묶었다. */
+  @font-face { font-family: "Jua"; font-display: swap; src: url(./lib/fonts/jua-stage.woff2) format("woff2"); }
+
   :root {
     --bg: #120b09;
     --card: rgba(34, 21, 17, 0.82);
@@ -29,6 +32,7 @@
     --serif: "Cormorant", "Cormorant Garamond", Georgia, "Times New Roman", serif;
     --sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
     --radius: 18px;
+    --cute: "Jua", var(--sans);
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -127,14 +131,14 @@
 
   /* ───── 무대 (액자) ───── */
   .stage { padding: 16px; }
-  #view { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #1d1426;
+  #view { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #1d1426;
     box-shadow: 0 0 0 1px rgba(217, 178, 111, .45), 0 0 0 6px #1a100c, 0 0 0 7px rgba(217, 178, 111, .2), 0 30px 60px -20px rgba(0,0,0,.7); }
   #view canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
   #view::after { content: ''; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(125% 95% at 50% 42%, transparent 58%, rgba(18, 8, 6, .6) 100%); }
   #stageReadout { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2; pointer-events: none;
     display: flex; justify-content: center; gap: 10px; white-space: nowrap; overflow: hidden;
-    font-size: clamp(12px, 1.3vw, 20px); font-weight: 700; line-height: 1.2; }
+    font-size: clamp(12px, 1.75cqw, 46px); font-weight: 700; line-height: 1.2; }
   #stageReadout span { display: inline-flex; align-items: center; gap: .5em; padding: .5em 1.05em; border-radius: 999px;
     background: rgba(26, 15, 11, .78); border: 1px solid rgba(217, 178, 111, .35); color: var(--ivory);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(0,0,0,.4); }
@@ -257,6 +261,81 @@
 
   footer { text-align: center; padding: 0 0 30px; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--faint); }
 
+  /* ═════════ 무대 위 장식: 곰 말풍선 · 큰 알림 · 연결 표시 · 반짝이 · 시작 표지 ═════════ */
+  .stage-btn { border-color: var(--brass); color: var(--brass-hi); }
+  .stage-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; font-family: var(--cute); }
+  .host { position: absolute; left: 2cqw; top: 2cqw; display: flex; align-items: flex-start; gap: .6cqw; }
+  .host-bear { width: 7.5cqw; flex: none; filter: drop-shadow(0 .5cqw .6cqw rgba(40, 18, 8, .45)); }
+  .host-bear svg { display: block; width: 100%; }
+  .host.hop .host-bear { animation: hop .55s cubic-bezier(.3, 1.8, .5, 1); }
+  @keyframes hop { 30% { transform: translateY(-1.4cqw) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+  .bubble { position: relative; margin-top: 1.2cqw; max-width: 30cqw; padding: .9cqw 1.5cqw 1cqw; border-radius: 2cqw;
+    background: #fff8ec; color: #4a2a16; border: .3cqw solid #ffd86b; font-size: 2cqw; line-height: 1.3;
+    box-shadow: 0 .6cqw 0 rgba(74, 42, 22, .28); }
+  .bubble::before { content: ''; position: absolute; left: -1.3cqw; top: 1.6cqw; border: .8cqw solid transparent; border-right: 1.1cqw solid #ffd86b; }
+  .bubble.pop { animation: pop .45s cubic-bezier(.2, 1.7, .4, 1); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  .live-badge { position: absolute; top: 2cqw; right: 2cqw; display: flex; align-items: center; gap: .5cqw; padding: .55cqw 1cqw;
+    border-radius: 99px; background: rgba(40, 22, 14, .78); color: #fff3d6; font-size: 1.35cqw; border: .15cqw solid rgba(255, 216, 107, .5); }
+  .live-badge .lb-kind { margin-right: .3cqw; }
+  .live-badge span.on, .live-badge span.off { display: inline-grid; place-items: center; width: 2.1cqw; height: 2.1cqw; border-radius: 50%; font-size: 1.15cqw; color: #fff; }
+  .live-badge span.on { background: #3fbf8a; box-shadow: 0 0 .8cqw #3fbf8a; }
+  .live-badge span.off { background: #c9505c; opacity: .8; }
+
+  .toasts { position: absolute; top: 5.6cqw; right: 2cqw; display: flex; flex-direction: column; align-items: flex-end; gap: .8cqw; }
+  .toast { display: grid; grid-template-columns: auto 1fr; column-gap: 1cqw; align-items: center; min-width: 22cqw; max-width: 34cqw;
+    padding: .9cqw 1.5cqw .9cqw 1.1cqw; border-radius: 2cqw; background: #fff8ec; color: #4a2a16; border: .3cqw solid #ffd86b;
+    box-shadow: 0 .6cqw 0 rgba(74, 42, 22, .28); animation: toastIn .5s cubic-bezier(.2, 1.6, .4, 1); transition: opacity .3s, transform .3s; }
+  .toast.good { border-color: #7fd9b5; } .toast.warn { border-color: #ff8f9c; }
+  .toast.bump { animation: bump .35s cubic-bezier(.2, 1.8, .4, 1); }
+  .toast.out { opacity: 0; transform: translateX(3cqw); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(6cqw) scale(.8); } }
+  @keyframes bump { 40% { transform: scale(1.06); } }
+  .t-icon { grid-row: span 2; font-size: 3.2cqw; line-height: 1; }
+  .t-body b { display: block; font-size: 2.3cqw; font-weight: 400; line-height: 1.15; }
+  .t-body small { display: block; font-size: 1.35cqw; color: #8a6248; margin-top: .2cqw; }
+  .t-body small:empty { display: none; }
+  .t-route { grid-column: 2; justify-self: start; margin-top: .45cqw; padding: .15cqw .8cqw; border-radius: 99px; font-style: normal;
+    font-size: 1.1cqw; background: #4a2a16; color: #ffe8b0; letter-spacing: .02em; }
+
+  .fx { position: absolute; inset: 0; overflow: hidden; }
+  .fx i { position: absolute; width: 1.7cqw; height: .95cqw; border-radius: .25cqw; box-shadow: 0 .2cqw .4cqw rgba(0,0,0,.25); animation: fly 1.6s cubic-bezier(.15, .7, .3, 1) forwards; }
+  .fx i.stars { width: auto; height: auto; box-shadow: none; font-size: 3.6cqw; font-style: normal; text-shadow: 0 0 1cqw currentColor; }
+  @keyframes fly { from { transform: translate(-50%, -50%) scale(.4); opacity: 1; }
+    70% { opacity: 1; }
+    to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(1.1); opacity: 0; } }
+
+  .title-card { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer; text-align: center; color: #fff6e6;
+    background: radial-gradient(70% 70% at 50% 45%, rgba(74, 36, 22, .72), rgba(22, 10, 6, .92)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .tc-bear { width: 15cqw; margin: 0 auto 1cqw; animation: float 2.6s ease-in-out infinite; filter: drop-shadow(0 1cqw 1.4cqw rgba(0,0,0,.5)); }
+  .tc-bear svg { display: block; width: 100%; }
+  @keyframes float { 50% { transform: translateY(-1cqw) rotate(-3deg); } }
+  .tc-eyebrow { margin: 0; font-family: var(--sans); font-weight: 700; font-size: 1.3cqw; letter-spacing: .5em; color: #ffd86b; }
+  .title-card h2 { margin: .6cqw 0 1cqw; font-weight: 400; font-size: 6.4cqw; line-height: 1.05; color: #fff3d6;
+    text-shadow: 0 .5cqw 0 #b3303c, 0 1.2cqw 2cqw rgba(0,0,0,.5); }
+  .tc-sub { margin: 0 0 2cqw; font-size: 2.2cqw; color: #ffe8c4; }
+  .tc-boards { display: flex; gap: 1cqw; justify-content: center; flex-wrap: wrap; margin-bottom: 2.4cqw; }
+  .tc-boards span { padding: .6cqw 1.4cqw; border-radius: 99px; background: #fff8ec; color: #4a2a16; font-size: 1.6cqw; box-shadow: 0 .4cqw 0 rgba(0,0,0,.25); }
+  .tc-go { margin: 0; font-size: 2cqw; color: #ffd86b; animation: blink2 1.6s ease-in-out infinite; }
+  @keyframes blink2 { 50% { opacity: .35; } }
+
+  /* ═════════ 무대 모드 (F): 정원만 화면 가득, 빔프로젝터용 ═════════ */
+  body.stage-mode { overflow: hidden; background: radial-gradient(80% 80% at 50% 40%, #2a1610, #0c0605); }
+  body.stage-mode::before, body.stage-mode > .lights, body.stage-mode > #topbar, body.stage-mode .side, body.stage-mode .stage-bar,
+  body.stage-mode > .section-title, body.stage-mode > #boards, body.stage-mode > .logbox, body.stage-mode > footer { display: none !important; }
+  body.stage-mode .layout { display: block; max-width: none; padding: 0; }
+  body.stage-mode .stage { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body.stage-mode .stage::before { display: none; }
+  body.stage-mode #view { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * 16 / 9));
+    border-radius: 0; box-shadow: none; }
+  body.stage-mode #view canvas { filter: brightness(1.14) saturate(1.12) contrast(1.04); }
+  body.stage-mode #view::after { background: radial-gradient(130% 100% at 50% 45%, transparent 70%, rgba(18, 8, 6, .4) 100%); }
+  body.stage-mode #stageReadout { font-family: var(--cute); font-weight: 400; font-size: 2.3cqw; gap: 1cqw; bottom: 2cqw; }
+  body.stage-mode #stageReadout span { background: #fff8ec; color: #4a2a16; border: .3cqw solid #ffd86b; box-shadow: 0 .5cqw 0 rgba(74, 42, 22, .3); }
+  body.stage-mode #stageReadout .shut { background: #ff6b7a; color: #fff; border-color: #ffc2c8; }
+  body.stage-mode #stageReadout .open { background: #3fbf8a; color: #fff; border-color: #bff0d8; }
+
   @media (max-width: 1180px) {
     .layout { grid-template-columns: 1fr; }
     .side { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
@@ -302,6 +381,7 @@
       <div class="view-tools">
         <label class="switch"><input type="checkbox" id="autorot"> 자동으로 둘러보기</label>
         <button type="button" id="resetView">시점 되돌리기<kbd>R</kbd></button>
+        <button type="button" id="stageBtn" class="stage-btn">🎬 무대 모드<kbd>F</kbd></button>
       </div>
     </div>
   </section>

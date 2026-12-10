@@ -8,6 +8,7 @@ import { createMockLink } from './mock.js';
 import { createSerialLink } from './serial.js';
 import { createRehearsalLink } from './rehearsal.js';
 import { createAudio } from './audio.js';
+import { createStageMode } from './stage_mode.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -69,3 +70,8 @@ $('sound').addEventListener('click', async () => {
   $('carolTitle').textContent = audio.title;
 });
 window.audio = audio;   // 시험용
+
+// 무대 모드(F): 관객용 화면. 보드 줄을 control이 먼저 처리한 뒤 말풍선·알림만 덧붙인다.
+const stage = createStageMode({ link, audio, control });
+const controlOnLine = link.onLine;
+link.onLine = (line) => { controlOnLine(line); stage.onLine(line); };
