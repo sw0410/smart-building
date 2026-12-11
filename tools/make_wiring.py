@@ -321,24 +321,23 @@ def board_A(file):
     s = Svg()
     used = [1, 2, 3, 6, 7, 8, 12, 13, 14, 15, 16, 17, 36]
     breadboard(s, used); pico(s, 'A 보드', used)
-    # RC522 (빵판 왼쪽 밖)
-    rx, ry = 120, Y(22)
-    s.add(f'<rect x="{rx}" y="{ry}" width="250" height="300" rx="14" fill="#1d4ed8" stroke="#1e3a8a"/>')
-    s.add(f'<rect x="{rx + 28}" y="{ry + 34}" width="150" height="150" rx="12" fill="none" stroke="#bfdbfe" stroke-width="3" stroke-dasharray="6 5"/>')
-    s.text(rx + 103, ry + 116, 'RC522', 24, '#eff6ff', 'middle', 800)
-    s.text(rx + 125, ry - 14, 'RC522 카드 리더 (빵판 밖)', 15, '#1d4ed8', 'middle', 800)
-    pins = [('SDA', 17, COLOR['spi']), ('SCK', 14, COLOR['spi']), ('MOSI', 15, COLOR['spi']), ('MISO', 16, COLOR['spi']),
-            ('IRQ 비움', None, None), ('GND', 13, COLOR['gnd']), ('RST', 12, COLOR['spi']), ('3.3V', 'L+', COLOR['pwr'])]
+    # RC522: 핀 8개를 40~47줄 d열에 한 줄에 하나씩 꽂아 세운다 (선 없이)
+    RR = 40
+    xd = X('d')
+    s.add(f'<rect x="{xd + 8}" y="{Y(RR) - 16}" width="30" height="{Y(RR + 7) - Y(RR) + 32}" rx="5" fill="#1d4ed8" stroke="#1e3a8a"/>')
+    s.text(xd + 62, (Y(RR) + Y(RR + 7)) / 2 - 8, 'RC522 카드 리더', 13, '#1d4ed8', 'start', 800)
+    s.text(xd + 62, (Y(RR) + Y(RR + 7)) / 2 + 12, '핀 8개를 d열에 꽂아 세우기', 11.5, '#1d4ed8', 'start', 700)
+    pins = [('3.3V', 'PWR', COLOR['pwr']), ('RST', 12, COLOR['spi']), ('GND', 13, COLOR['gnd']), ('IRQ', None, None),
+            ('MISO', 16, COLOR['spi']), ('MOSI', 15, COLOR['spi']), ('SCK', 14, COLOR['spi']), ('SDA', 17, COLOR['spi'])]
     for i, (name, pin, color) in enumerate(pins):
-        px, py = rx + 236, ry + 30 + i * 32
-        s.add(f'<circle cx="{px}" cy="{py}" r="6" fill="#fbbf24"/>')
-        s.text(px - 14, py + 5, name, 13, '#eff6ff', 'end', 700)
-        if pin == 'L+':
-            lane = Y(23)
-            routed(s, [(px, py), (px + 30, py), (px + 30, lane), (X('j') + 13, lane), (X('j') + 13, Y(5)), (X('j'), Y(5))], color)
-            s.text(X('e') + 10, lane - 8, '3.3V 선은 Pico 아래로 지나 36번 옆 구멍(5줄)으로', 12, '#dc2626', 'middle', 700)
+        row = RR + i
+        s.add(f'<circle cx="{xd}" cy="{Y(row)}" r="5" fill="#fbbf24" stroke="#000"/>')
+        s.text(X('c') - 2, Y(row) - 6, name, 9.5, '#0f172a', 'middle', 800)
+        if pin == 'PWR':
+            routed(s, [(X('e'), Y(row)), (X('j') + 13, Y(row)), (X('j') + 13, Y(5)), (X('j'), Y(5))], color)
+            s.text(X('j') + 20, Y(22), '3.3V 선', 12, '#dc2626', 'start', 700)
         elif pin:
-            wire(s, (px, py), hole('b', pin), color, bend=40, width=4)
+            wire(s, hole('a' if pin == 13 else 'b', row), hole('a' if pin == 13 else 'b', pin), color, bend=-46 - i * 9, width=4)
     for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → B GP1 (2)', COLOR['uart_tx']),
                                              (2, 'GP1 (2) ← B GP0 (1)', COLOR['uart_rx']),
                                              (3, 'GND (3) — B GND (3)', COLOR['gnd']))):
@@ -350,20 +349,21 @@ def board_A(file):
     s.text(BX - 188, BY - 40, 'B 보드로 3선', 15, '#059669', 'middle', 800)
     s.text(BX - 188, BY + 107, 'C 보드로 3선', 15, '#d97706', 'middle', 800)
     table = [
-        (COLOR['spi'], 'RC522 SDA', 'GP13 (17)', ''),
-        (COLOR['spi'], 'RC522 SCK', 'GP10 (14)', ''),
-        (COLOR['spi'], 'RC522 MOSI', 'GP11 (15)', ''),
-        (COLOR['spi'], 'RC522 MISO', 'GP12 (16)', ''),
-        (COLOR['spi'], 'RC522 RST', 'GP9 (12)', ''),
-        (COLOR['gnd'], 'RC522 GND', 'GND (13)', ''),
-        (COLOR['pwr'], 'RC522 3.3V', '3V3 (36) 옆 구멍', '5V 금지'),
+        (COLOR['pwr'], 'RC522 3.3V', '3V3 (36)', '40줄'),
+        (COLOR['spi'], 'RC522 RST', 'GP9 (12)', '41줄'),
+        (COLOR['gnd'], 'RC522 GND', 'GND (13)', '42줄'),
+        (COLOR['gnd'], 'RC522 IRQ', '연결 안 함', '43줄'),
+        (COLOR['spi'], 'RC522 MISO', 'GP12 (16)', '44줄'),
+        (COLOR['spi'], 'RC522 MOSI', 'GP11 (15)', '45줄'),
+        (COLOR['spi'], 'RC522 SCK', 'GP10 (14)', '46줄'),
+        (COLOR['spi'], 'RC522 SDA', 'GP13 (17)', '47줄'),
         (COLOR['uart_tx'], 'B로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
         (COLOR['uart_rx'], 'C로 3선', 'GP4 · GP5 · GND', '6·7·8번'),
     ]
     steps = ['Pico를 빵판 맨 위 1~20줄에 (USB가 위). A는 <b>전원 레일을 쓰지 않음</b>',
              '열 글자(a~j)는 빵판마다 순서가 달라요. <b>글자 말고 Pico 핀 바로 옆 구멍</b>을 기준으로',
-             'RC522는 <b>빵판 밖 왼쪽</b>에 두고 점퍼 7개. IRQ는 비움',
-             'RC522 3.3V → <b>36번 핀(5줄 오른쪽) 옆 구멍</b>에 바로. 5V(40번) 금지',
+             'RC522는 <b>핀 8개를 40~47줄 d열에 한 줄에 하나씩</b> 꽂아 세우기. 기판 글씨 순서: 3.3V·RST·GND·IRQ·MISO·MOSI·SCK·SDA',
+             '같은 줄 남는 구멍에서 선 7개 (IRQ 43줄은 비움). 3.3V(40줄)는 <b>36번 핀(5줄 오른쪽)</b>으로. 5V(40번 핀) 금지',
              'B·C로 가는 선은 1~3번, 6~8번 핀 옆 구멍에서. <b>TX↔RX 교차</b>, GND 각각',
              '키패드는 지금 꺼져 있어 <b>연결하지 않음</b>',
              'A만 노트북 USB(웹 연결), B·C는 각자 USB 전원. 전원핀끼리 잇지 않기']
