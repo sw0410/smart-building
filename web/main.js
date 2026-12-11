@@ -9,6 +9,7 @@ import { createSerialLink } from './serial.js';
 import { createRehearsalLink } from './rehearsal.js';
 import { createAudio } from './audio.js';
 import { createStageMode } from './stage_mode.js';
+import { createBuildingMode } from './building/building.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -75,3 +76,7 @@ window.audio = audio;   // 시험용
 const stage = createStageMode({ link, audio, control });
 const controlOnLine = link.onLine;
 link.onLine = (line) => { controlOnLine(line); stage.onLine(line); };
+
+// 빌딩 관제(시작 화면) ↔ 옥상 크리스마스 정원. 1 / 2 키, 또는 옥상에서 조이스틱 꾹
+const building = createBuildingMode({ container: $('view'), control, garden: view, audio, stage });
+window.building = building;   // 시험용

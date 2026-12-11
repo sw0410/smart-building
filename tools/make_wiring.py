@@ -1,0 +1,371 @@
+"""넓게 꽂는 빵판 배선도 (A·B·C). SVG를 만들고 HTML로 감싼다.
+
+빵판은 세로로 놓는다: 줄 번호 1이 위, 열 a~e | 가운데 홈 | f~j, 양옆에 +/− 전원 레일.
+Pico 2 W는 USB를 위로 하고 1~20줄에 꽂는다 (왼쪽 핀 = c열, 오른쪽 핀 = h열).
+물리 핀 n(1~20)은 n번 줄 c열, 물리 핀 n(21~40)은 (41-n)번 줄 h열.
+"""
+import html, json, sys
+
+P = 20                      # 구멍 간격(px)
+BX, BY = 560, 190           # 빵판 왼쪽 위
+COLS = {}
+for i, c in enumerate('abcde'):
+    COLS[c] = BX + 70 + i * P
+for i, c in enumerate('fghij'):
+    COLS[c] = BX + 70 + 5 * P + 40 + i * P
+RAIL = {'L+': BX + 14, 'L-': BX + 36, 'R-': COLS['j'] + 34, 'R+': COLS['j'] + 56}
+ROWS = 60
+SPLIT = 30          # 전원 레일이 30줄과 31줄 사이에서 끊긴다
+W, H = 1700, BY + ROWS * P + 120
+
+def X(col): return COLS[col] if col in COLS else RAIL[col]
+def Y(row): return BY + (row - 1) * P
+def pico_hole(pin):
+    return ('c', pin) if pin <= 20 else ('h', 41 - pin)
+
+PICO_LEFT = {1: 'GP0', 2: 'GP1', 3: 'GND', 4: 'GP2', 5: 'GP3', 6: 'GP4', 7: 'GP5', 8: 'GND', 9: 'GP6', 10: 'GP7',
+             11: 'GP8', 12: 'GP9', 13: 'GND', 14: 'GP10', 15: 'GP11', 16: 'GP12', 17: 'GP13', 18: 'GND', 19: 'GP14', 20: 'GP15'}
+PICO_RIGHT = {40: 'VBUS', 39: 'VSYS', 38: 'GND', 37: '3V3_EN', 36: '3V3', 35: 'VREF', 34: 'GP28', 33: 'AGND', 32: 'GP27',
+              31: 'GP26', 30: 'RUN', 29: 'GP22', 28: 'GND', 27: 'GP21', 26: 'GP20', 25: 'GP19', 24: 'GP18', 23: 'GND',
+              22: 'GP17', 21: 'GP16'}
+
+COLOR = {'gnd': '#1f2937', 'pwr': '#dc2626', 'sig': '#2563eb', 'uart_tx': '#059669', 'uart_rx': '#d97706',
+         'spi': '#7c3aed', 'joy': '#0891b2', 'pot': '#c026d3', 'led': '#ea580c', 'btn': '#16a34a'}
+
+class Svg:
+    def __init__(self):
+        self.parts = []
+    def add(self, s): self.parts.append(s)
+    def text(self, x, y, s, size=14, fill='#1f2937', anchor='start', weight=400, extra=''):
+        self.add(f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" font-weight="{weight}" {extra}>{html.escape(str(s))}</text>')
+
+def breadboard(svg, used_pins):
+    top, bottom = Y(1) - 22, Y(ROWS) + 22
+    svg.add(f'<rect x="{BX}" y="{top - 8}" width="{RAIL["R+"] - BX + 14}" height="{bottom - top + 16}" rx="14" fill="#f4f1ea" stroke="#d6d0c4"/>')
+    # 가운데 홈
+    gx = (COLS['e'] + COLS['f']) / 2
+    svg.add(f'<rect x="{gx - 9}" y="{top}" width="18" height="{bottom - top}" rx="4" fill="#e3ddd0"/>')
+    # 레일
+    for key, color in (('L+', '#dc2626'), ('L-', '#2563eb'), ('R-', '#2563eb'), ('R+', '#dc2626')):
+        x = RAIL[key]
+        side = -1 if key in ('L+', 'R+') else 1
+        lx = x - 9 if key in ('L+', 'L-') and key == 'L+' else x
+        lx = x + (-9 if key in ("L+", "R-") else 9)
+        mid = (Y(SPLIT) + Y(SPLIT + 1)) / 2
+        svg.add(f'<line x1="{lx}" y1="{top}" x2="{lx}" y2="{mid - 7}" stroke="{color}" stroke-width="2" opacity=".7"/>')
+        svg.add(f'<line x1="{lx}" y1="{mid + 7}" x2="{lx}" y2="{bottom}" stroke="{color}" stroke-width="2" opacity=".7"/>')
+        svg.add(f'<line x1="{x - 8}" y1="{mid}" x2="{x + 8}" y2="{mid}" stroke="#a8a29e" stroke-width="3"/>')
+        svg.text(x, top - 14, '+' if '+' in key else '−', 16, color, 'middle', 700)
+        for r in range(1, ROWS + 1):
+            if r % 6 == 0 or r in (SPLIT, SPLIT + 1): continue
+            svg.add(f'<rect x="{x - 3.5}" y="{Y(r) - 3.5}" width="7" height="7" rx="1.5" fill="#b9b2a4"/>')
+    # 열 이름 · 줄 번호
+    for c, x in COLS.items():
+        svg.text(x, top - 12, c, 12, '#8a8172', 'middle')
+        svg.text(x, bottom + 22, c, 12, '#8a8172', 'middle')
+    for r in range(1, ROWS + 1):
+        if r == 1 or r % 5 == 0:
+            svg.text(COLS['a'] - 22, Y(r) + 4, r, 11, '#8a8172', 'end')
+            svg.text(COLS['j'] + 22, Y(r) + 4, r, 11, '#8a8172', 'start')
+        for c, x in COLS.items():
+            svg.add(f'<rect x="{x - 3.5}" y="{Y(r) - 3.5}" width="7" height="7" rx="1.5" fill="#b9b2a4"/>')
+
+def pico(svg, name, used):
+    x1, x2 = COLS['c'] - 16, COLS['h'] + 16
+    y1, y2 = Y(1) - 30, Y(20) + 16
+    svg.add(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="{y2 - y1}" rx="10" fill="#14532d" stroke="#0b3a1f" stroke-width="2" opacity=".96"/>')
+    svg.add(f'<rect x="{(x1 + x2) / 2 - 24}" y="{y1 - 22}" width="48" height="30" rx="5" fill="#cbd5e1" stroke="#64748b"/>')
+    svg.text((x1 + x2) / 2, y1 - 2, 'USB', 11, '#334155', 'middle', 700)
+    svg.add(f'<rect x="{(x1 + x2) / 2 - 95}" y="{y1 - 68}" width="190" height="34" rx="17" fill="#14532d"/>')
+    svg.text((x1 + x2) / 2, y1 - 45, f'{name} · Pico 2 W', 16, '#fde68a', 'middle', 800)
+    for pin in range(1, 41):
+        col, row = pico_hole(pin)
+        on = pin in used
+        svg.add(f'<circle cx="{X(col)}" cy="{Y(row)}" r="{5.5 if on else 4}" fill="{"#fde047" if on else "#94a3b8"}" stroke="#0b3a1f"/>')
+        label = f'{pin} {PICO_LEFT[pin]}' if pin <= 20 else f'{PICO_RIGHT[pin]} {pin}'
+        tx = X(col) + 10 if pin <= 20 else X(col) - 10
+        svg.text(tx, Y(row) + 4, label, 10.5, '#fef9c3' if on else '#86efac', 'start' if pin <= 20 else 'end', 700 if on else 400)
+
+def wire(svg, a, b, color, bend=0.0, width=5):
+    (x1, y1), (x2, y2) = a, b
+    mx = (x1 + x2) / 2 + bend
+    path = f'M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}' if abs(y2 - y1) > 4 else f'M{x1},{y1} L{x2},{y2}'
+    svg.add(f'<path d="{path}" fill="none" stroke="#00000022" stroke-width="{width + 3}" stroke-linecap="round"/>')
+    svg.add(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round"/>')
+    for (x, y) in (a, b):
+        svg.add(f'<circle cx="{x}" cy="{y}" r="4" fill="{color}" stroke="#fff" stroke-width="1.5"/>')
+
+def hole(col, row): return (X(col), Y(row))
+
+def tag(svg, x, y, lines, color, anchor='end', w=250):
+    h = 18 + 20 * len(lines)
+    rx = x - w if anchor == 'end' else x
+    svg.add(f'<rect x="{rx}" y="{y - 16}" width="{w}" height="{h}" rx="10" fill="#fff" stroke="{color}" stroke-width="2.5"/>')
+    for i, (s, bold) in enumerate(lines):
+        svg.text(rx + 14, y + 6 + i * 20, s, 14 if bold else 13, color if bold else '#334155', 'start', 800 if bold else 400)
+    return (rx + (w if anchor == 'start' and False else (w if anchor == 'end' else 0)), y + h / 2 - 16)
+
+def resistor(svg, col, r1, r2):
+    x, y1, y2 = X(col), Y(r1), Y(r2)
+    svg.add(f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{y2}" stroke="#9ca3af" stroke-width="3"/>')
+    cy = (y1 + y2) / 2
+    svg.add(f'<rect x="{x - 9}" y="{cy - 22}" width="18" height="44" rx="7" fill="#e8cfa0" stroke="#a37b45"/>')
+    for i, c in enumerate(('#f97316', '#f97316', '#92400e')):
+        svg.add(f'<rect x="{x - 9}" y="{cy - 14 + i * 9}" width="18" height="4" fill="{c}"/>')
+    svg.text(x - 16, cy + 4, '330Ω', 12, '#92400e', 'end', 700)
+
+def led(svg, col, r_plus, r_minus):
+    x, y1, y2 = X(col), Y(r_plus), Y(r_minus)
+    svg.add(f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{y2}" stroke="#9ca3af" stroke-width="3"/>')
+    svg.add(f'<circle cx="{x + 14}" cy="{(y1 + y2) / 2}" r="13" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>')
+    svg.add(f'<line x1="{x}" y1="{y1}" x2="{x + 8}" y2="{y1}" stroke="#9ca3af" stroke-width="3"/>')
+    svg.add(f'<line x1="{x}" y1="{y2}" x2="{x + 8}" y2="{y2}" stroke="#9ca3af" stroke-width="3"/>')
+    svg.text(x + 32, y1 + 4, '+ 긴 다리', 12, '#c2410c', 'start', 700)
+    svg.text(x + 32, y2 + 6, '− 짧은 다리', 12, '#334155', 'start', 700)
+
+def button(svg, r1, r2):
+    # 큰 버튼: 가운데 홈 양쪽으로 두 칸씩 덮는다 (다리 = d·g열, r1·r2줄)
+    xd, xg = X('d'), X('g')
+    y1, y2 = Y(r1), Y(r2)
+    svg.add(f'<rect x="{xd - 12}" y="{y1 - 14}" width="{xg - xd + 24}" height="{y2 - y1 + 28}" rx="8" fill="#334155" stroke="#0f172a"/>')
+    svg.add(f'<circle cx="{(xd + xg) / 2}" cy="{(y1 + y2) / 2}" r="19" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>')
+    for (x, y) in ((xd, y1), (xg, y1), (xd, y2), (xg, y2)):
+        svg.add(f'<circle cx="{x}" cy="{y}" r="5" fill="#fde68a" stroke="#0f172a"/>')
+    svg.text((xd + xg) / 2, y2 + 36, '버튼: 홈 양쪽 두 칸씩 · 대각선 다리 사용', 12, '#16a34a', 'middle', 700)
+
+def pot(svg, col, rows):
+    x = X(col)
+    ys = [Y(r) for r in rows]
+    cy = (ys[0] + ys[-1]) / 2
+    svg.add(f'<rect x="{x - 62}" y="{ys[0] - 14}" width="54" height="{ys[-1] - ys[0] + 28}" rx="8" fill="#1e3a8a" stroke="#172554"/>')
+    svg.add(f'<circle cx="{x - 35}" cy="{cy}" r="17" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>')
+    svg.add(f'<line x1="{x - 35}" y1="{cy}" x2="{x - 35}" y2="{cy - 14}" stroke="#334155" stroke-width="4" stroke-linecap="round"/>')
+    for y in ys:
+        svg.add(f'<line x1="{x - 10}" y1="{y}" x2="{x}" y2="{y}" stroke="#9ca3af" stroke-width="3"/>')
+    svg.text(x - 35, ys[-1] + 34, '가변저항 B10K', 12, '#c026d3', 'middle', 700)
+
+def out_label(svg, row, idx, text, color):
+    y = BY - 6 + idx * 40
+    x = BX - 60
+    wire(svg, hole('a', row), (x, y), color, bend=-20)
+    svg.add(f'<rect x="{x - 250}" y="{y - 15}" width="244" height="30" rx="15" fill="#fff" stroke="{color}" stroke-width="2.5"/>')
+    svg.text(x - 128, y + 5, text, 13.5, '#1f2937', 'middle', 700)
+
+def rail_bridge(svg, kind, row):
+    a, b = ('R-', 'L-') if kind == '-' else ('R+', 'L+')
+    wire(svg, (RAIL[a], Y(row)), (RAIL[b], Y(row)), COLOR['gnd'] if kind == '-' else COLOR['pwr'], width=4)
+    svg.text((RAIL[a] + RAIL[b]) / 2, Y(row) + 22, f'양쪽 {"−" if kind == "-" else "+"} 레일 잇기', 12, '#334155', 'middle', 700)
+
+def split_bridge(svg, key):
+    x = RAIL[key]
+    color = COLOR['pwr'] if '+' in key else COLOR['gnd']
+    a, b = (x, Y(SPLIT - 1)), (x, Y(SPLIT + 2))
+    out = -26 if key.startswith('L') else 26
+    path = f'M{a[0]},{a[1]} C{x + out},{a[1]} {x + out},{b[1]} {b[0]},{b[1]}'
+    svg.add(f'<path d="{path}" fill="none" stroke="#00000022" stroke-width="7" stroke-linecap="round"/>')
+    svg.add(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4" stroke-linecap="round"/>')
+    for pt in (a, b):
+        svg.add(f'<circle cx="{pt[0]}" cy="{pt[1]}" r="4" fill="{color}" stroke="#fff" stroke-width="1.5"/>')
+
+def split_note(svg):
+    mid = (Y(SPLIT) + Y(SPLIT + 1)) / 2
+    svg.text(RAIL['R+'] + 24, mid + 5, '← 레일이 여기서 끊김: 짧은 선으로 위·아래 잇기', 12.5, '#b91c1c', 'start', 700)
+
+def routed(svg, pts, color, width=4):
+    d = 'M' + ' L'.join(f'{x},{y}' for x, y in pts)
+    svg.add(f'<path d="{d}" fill="none" stroke="#00000022" stroke-width="{width + 3}" stroke-linecap="round" stroke-linejoin="round"/>')
+    svg.add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
+    for (x, y) in (pts[0], pts[-1]):
+        svg.add(f'<circle cx="{x}" cy="{y}" r="4" fill="{color}" stroke="#fff" stroke-width="1.5"/>')
+
+def gap_note(svg, r1, r2, text):
+    y1, y2 = Y(r1) - 8, Y(r2) + 8
+    x = BX - 10
+    svg.add(f'<path d="M{x},{y1} L{x - 8},{y1} L{x - 8},{y2} L{x},{y2}" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 3"/>')
+    svg.text(x - 14, (y1 + y2) / 2 + 4, text, 12, '#78716c', 'end')
+
+def page(title, subtitle, svg, steps, table, file):
+    head = f'''<div class="head"><h1>{html.escape(title)}</h1><p>{html.escape(subtitle)}</p></div>'''
+    rows = ''.join(f'<tr><td><span class="sw" style="background:{c}"></span>{html.escape(a)}</td><td>{html.escape(b)}</td><td>{html.escape(d)}</td></tr>' for c, a, b, d in table)
+    steps_html = ''.join(f'<li>{s}</li>' for s in steps)
+    doc = f'''<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><style>
+body{{margin:0;font-family:"Noto Sans CJK KR","Malgun Gothic",sans-serif;background:#faf8f4;color:#1f2937}}
+.wrap{{width:{W}px;position:relative}}
+.head{{position:absolute;left:40px;top:26px;right:40px}}
+h1{{margin:0;font-size:34px;letter-spacing:-.02em}} .head p{{margin:6px 0 0;font-size:17px;color:#57534e}}
+.side{{position:absolute;left:1230px;top:{BY - 10}px;width:430px}}
+.card{{background:#fff;border:1px solid #e7e2d8;border-radius:16px;padding:16px 18px;margin-bottom:16px;box-shadow:0 2px 0 #eee7da}}
+.card h2{{margin:0 0 10px;font-size:18px}}
+table{{width:100%;border-collapse:collapse;font-size:14px}} td{{padding:6px 4px;border-top:1px solid #f0ebe1;vertical-align:top}}
+td:first-child{{font-weight:700;white-space:nowrap}} td:last-child{{color:#57534e;white-space:nowrap}}
+.sw{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
+ol{{margin:0;padding-left:20px;font-size:14.5px;line-height:1.7}} b{{color:#b91c1c}}
+</style><div class="wrap">{head}
+<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Noto Sans CJK KR, Malgun Gothic, sans-serif">{''.join(svg.parts)}</svg>
+<div class="side"><div class="card"><h2>연결표</h2><table><tr><td>부품</td><td>Pico 핀 (물리 번호)</td><td>빵판 위치</td></tr>{rows}</table></div>
+<div class="card"><h2>순서</h2><ol>{steps_html}</ol></div></div></div></html>'''
+    open(file, 'w', encoding='utf-8').write(doc)
+
+
+def common_led_button(s):
+    # 버튼 27·29줄 (홈 걸치기, 대각선 다리: 왼쪽 위 e27 ↔ 오른쪽 아래 f29)
+    button(s, 27, 29)
+    wire(s, hole('b', 19), hole('b', 27), COLOR['btn'], bend=-30)
+    wire(s, hole('j', 29), (RAIL['R-'], Y(29)), COLOR['gnd'])
+    # LED 34~40줄: GP15 → 34줄 → 330Ω → 38줄 LED(+) → 40줄 LED(−) → − 레일
+    wire(s, hole('a', 20), hole('a', 34), COLOR['led'], bend=-36)
+    resistor(s, 'c', 34, 38)
+    led(s, 'd', 38, 40)
+    wire(s, hole('a', 40), (RAIL['L-'], Y(40)), COLOR['gnd'])
+    wire(s, hole('a', 18), (RAIL['L-'], Y(18)), COLOR['gnd'])
+
+
+def board_B(file):
+    s = Svg()
+    used = [1, 2, 3, 18, 19, 20, 21, 31, 32, 33, 34, 36, 38]
+    breadboard(s, used); pico(s, 'B 보드', used)
+    wire(s, hole('j', 5), (RAIL['R+'], Y(5)), COLOR['pwr'])
+    wire(s, hole('j', 3), (RAIL['R-'], Y(3)), COLOR['gnd'])
+    common_led_button(s)
+    # 가변저항: 다리 f45 · f47 · f49
+    pot(s, 'f', [45, 47, 49])
+    wire(s, hole('j', 45), (RAIL['R+'], Y(45)), COLOR['pwr'])
+    split_bridge(s, 'R+'); split_bridge(s, 'L-'); split_note(s)
+    wire(s, hole('h', 47), hole('i', 10), COLOR['pot'], bend=70)
+    wire(s, hole('h', 49), hole('j', 8), COLOR['gnd'], bend=96, width=4)
+    # 조이스틱 (빵판 오른쪽 밖)
+    jx, jy = 1020, Y(9)
+    s.add(f'<rect x="{jx}" y="{jy - 60}" width="170" height="250" rx="16" fill="#111827" stroke="#000"/>')
+    s.add(f'<circle cx="{jx + 85}" cy="{jy + 10}" r="46" fill="#374151"/><circle cx="{jx + 85}" cy="{jy + 10}" r="26" fill="#0f172a" stroke="#4b5563" stroke-width="3"/>')
+    s.text(jx + 85, jy - 76, '조이스틱 HW-504 (암-수 점퍼)', 15, '#0891b2', 'middle', 800)
+    jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(22))), ('+5V → 3V3', COLOR['pwr'], (RAIL['R+'], Y(24))),
+             ('VRx', COLOR['joy'], hole('i', 9)), ('VRy', COLOR['joy'], hole('i', 7)), ('SW', COLOR['joy'], hole('i', 20))]
+    for i, (name, color, dest) in enumerate(jpins):
+        py = jy + 86 + i * 20
+        s.add(f'<circle cx="{jx + 14}" cy="{py}" r="5" fill="#fbbf24"/>')
+        s.text(jx + 26, py + 5, name, 13, '#f9fafb', 'start', 700)
+        wire(s, (jx + 14, py), dest, color, bend=-30, width=4)
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → A GP1 (2)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← A GP0 (1)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — A GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
+    gap_note(s, 21, 26, '빈 줄 6')
+    gap_note(s, 30, 33, '빈 줄 4')
+    gap_note(s, 41, 44, '빈 줄 4')
+    table = [
+        (COLOR['btn'], '버튼', 'GP14 (19)', '27·29줄'),
+        (COLOR['led'], 'LED + 330Ω', 'GP15 (20)', '34~40줄'),
+        (COLOR['pot'], '가변저항 가운데', 'GP26 (31)', '47줄'),
+        (COLOR['pwr'], '가변저항 한쪽 끝', '+ 레일 (3V3)', '45줄'),
+        (COLOR['gnd'], '가변저항 다른 끝', 'AGND (33)', '49줄'),
+        (COLOR['joy'], '조이스틱 VRx', 'GP27 (32)', '빵판 밖'),
+        (COLOR['joy'], '조이스틱 VRy', 'GP28 (34)', '빵판 밖'),
+        (COLOR['joy'], '조이스틱 SW', 'GP16 (21)', '빵판 밖'),
+        (COLOR['pwr'], '조이스틱 +5V', '+ 레일 (3V3)', '5V 금지'),
+        (COLOR['uart_tx'], 'A로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
+    ]
+    steps = ['USB를 뽑고 Pico를 <b>빵판 맨 위 1~20줄</b>에 홈을 걸쳐 꽂기 (USB가 위)',
+             '열 글자(a~j)는 빵판마다 순서가 달라요. <b>글자 말고 Pico 핀 바로 옆 구멍</b>을 기준으로',
+             '3V3(36번) → <b>오른쪽 + 레일</b>, GND(38번·18번) → 양쪽 <b>− 레일</b>',
+             '부품은 <b>줄을 띄워서</b>: 버튼 27줄, LED 34줄, 가변저항 45줄',
+             '버튼은 <b>가운데 홈 양쪽으로 두 칸씩</b> 걸쳐 27·29줄에. 선은 <b>대각선 두 다리</b> 쪽(왼쪽 위 27줄, 오른쪽 아래 29줄)에',
+             '조이스틱(HW-504)은 빵판에 꽂지 말고 <b>암-수 점퍼 5개</b>로. 핀 이름은 기판 글씨 확인, <b>+5V 핀도 3V3</b>에',
+             '마지막에 A로 가는 3선 (<b>TX↔RX 교차</b>, GND 꼭)',
+             '<b>전원 레일이 30줄에서 끊겨 있어요</b>: 그림의 짧은 선 2개로 위·아래 잇기',
+             '5V(VBUS 40번)에는 아무것도 꽂지 않기']
+    page('B 보드 넓은 배선도 — 재즈바 LED · 버튼 · 가변저항 · 조이스틱',
+         '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
+
+
+def board_C(file):
+    s = Svg()
+    used = [1, 2, 3, 18, 19, 20]
+    breadboard(s, used + [38]); pico(s, 'C 보드', used + [38])
+    common_led_button(s)
+    wire(s, hole('j', 3), (RAIL['R-'], Y(3)), COLOR['gnd'])
+    split_bridge(s, 'L-'); split_note(s)
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → A GP5 (7)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← A GP4 (6)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — A GND (8)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
+    gap_note(s, 21, 26, '빈 줄 6')
+    gap_note(s, 30, 33, '빈 줄 4')
+    table = [
+        (COLOR['btn'], '버튼', 'GP14 (19)', '27·29줄'),
+        (COLOR['led'], 'LED + 330Ω', 'GP15 (20)', '34~40줄'),
+        (COLOR['gnd'], 'GND', 'GND (18) · GND (38)', '양쪽 − 레일'),
+        (COLOR['uart_tx'], 'C GP0 (1)', '→ A GP5 (7)', 'C → A'),
+        (COLOR['uart_rx'], 'C GP1 (2)', '← A GP4 (6)', 'A → C'),
+        (COLOR['gnd'], 'C GND (3)', '— A GND (8)', '공통'),
+    ]
+    steps = ['USB를 뽑고 Pico를 <b>빵판 맨 위 1~20줄</b>에 (USB가 위)',
+             '열 글자(a~j)는 빵판마다 순서가 달라요. <b>글자 말고 Pico 핀 바로 옆 구멍</b>을 기준으로',
+             'GND(18번) → 왼쪽 − 레일, GND(38번) → 오른쪽 − 레일',
+             '<b>왼쪽 − 레일이 30줄에서 끊겨 있으니</b> 짧은 선으로 위·아래 잇기',
+             '버튼은 <b>홈 양쪽 두 칸씩</b> 걸쳐 27·29줄. LED는 34줄: GP15 → 저항 → LED',
+             'A로 가는 3선: <b>C GP0 → A GP5</b>, <b>C GP1 ← A GP4</b>, GND끼리',
+             'C는 가변저항·조이스틱 없음. 5V(40번) 쓰지 않기']
+    page('C 보드 넓은 배선도 — 옥상 정원 LED · 버튼',
+         '60줄 빵판 · B와 같은 자리 (가변저항·조이스틱 없음)', s, steps, table, file)
+
+
+def board_A(file):
+    s = Svg()
+    used = [1, 2, 3, 6, 7, 8, 12, 13, 14, 15, 16, 17, 36]
+    breadboard(s, used); pico(s, 'A 보드', used)
+    # RC522 (빵판 왼쪽 밖)
+    rx, ry = 120, Y(22)
+    s.add(f'<rect x="{rx}" y="{ry}" width="250" height="300" rx="14" fill="#1d4ed8" stroke="#1e3a8a"/>')
+    s.add(f'<rect x="{rx + 28}" y="{ry + 34}" width="150" height="150" rx="12" fill="none" stroke="#bfdbfe" stroke-width="3" stroke-dasharray="6 5"/>')
+    s.text(rx + 103, ry + 116, 'RC522', 24, '#eff6ff', 'middle', 800)
+    s.text(rx + 125, ry - 14, 'RC522 카드 리더 (빵판 밖)', 15, '#1d4ed8', 'middle', 800)
+    pins = [('SDA', 17, COLOR['spi']), ('SCK', 14, COLOR['spi']), ('MOSI', 15, COLOR['spi']), ('MISO', 16, COLOR['spi']),
+            ('IRQ 비움', None, None), ('GND', 13, COLOR['gnd']), ('RST', 12, COLOR['spi']), ('3.3V', 'L+', COLOR['pwr'])]
+    for i, (name, pin, color) in enumerate(pins):
+        px, py = rx + 236, ry + 30 + i * 32
+        s.add(f'<circle cx="{px}" cy="{py}" r="6" fill="#fbbf24"/>')
+        s.text(px - 14, py + 5, name, 13, '#eff6ff', 'end', 700)
+        if pin == 'L+':
+            lane = Y(23)
+            routed(s, [(px, py), (px + 30, py), (px + 30, lane), (X('j') + 13, lane), (X('j') + 13, Y(5)), (X('j'), Y(5))], color)
+            s.text(X('e') + 10, lane - 8, '3.3V 선은 Pico 아래로 지나 36번 옆 구멍(5줄)으로', 12, '#dc2626', 'middle', 700)
+        elif pin:
+            wire(s, (px, py), hole('b', pin), color, bend=40, width=4)
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → B GP1 (2)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← B GP0 (1)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — B GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    for idx, (row, txt, color) in enumerate(((6, 'GP4 (6) → C GP1 (2)', COLOR['uart_tx']),
+                                             (7, 'GP5 (7) ← C GP0 (1)', COLOR['uart_rx']),
+                                             (8, 'GND (8) — C GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx + 3.4, txt, color)
+    s.text(BX - 188, BY - 40, 'B 보드로 3선', 15, '#059669', 'middle', 800)
+    s.text(BX - 188, BY + 107, 'C 보드로 3선', 15, '#d97706', 'middle', 800)
+    table = [
+        (COLOR['spi'], 'RC522 SDA', 'GP13 (17)', ''),
+        (COLOR['spi'], 'RC522 SCK', 'GP10 (14)', ''),
+        (COLOR['spi'], 'RC522 MOSI', 'GP11 (15)', ''),
+        (COLOR['spi'], 'RC522 MISO', 'GP12 (16)', ''),
+        (COLOR['spi'], 'RC522 RST', 'GP9 (12)', ''),
+        (COLOR['gnd'], 'RC522 GND', 'GND (13)', ''),
+        (COLOR['pwr'], 'RC522 3.3V', '3V3 (36) 옆 구멍', '5V 금지'),
+        (COLOR['uart_tx'], 'B로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
+        (COLOR['uart_rx'], 'C로 3선', 'GP4 · GP5 · GND', '6·7·8번'),
+    ]
+    steps = ['Pico를 빵판 맨 위 1~20줄에 (USB가 위). A는 <b>전원 레일을 쓰지 않음</b>',
+             '열 글자(a~j)는 빵판마다 순서가 달라요. <b>글자 말고 Pico 핀 바로 옆 구멍</b>을 기준으로',
+             'RC522는 <b>빵판 밖 왼쪽</b>에 두고 점퍼 7개. IRQ는 비움',
+             'RC522 3.3V → <b>36번 핀(5줄 오른쪽) 옆 구멍</b>에 바로. 5V(40번) 금지',
+             'B·C로 가는 선은 1~3번, 6~8번 핀 옆 구멍에서. <b>TX↔RX 교차</b>, GND 각각',
+             '키패드는 지금 꺼져 있어 <b>연결하지 않음</b>',
+             'A만 노트북 USB(웹 연결), B·C는 각자 USB 전원. 전원핀끼리 잇지 않기']
+    page('A 보드 넓은 배선도 — RC522 카드 리더 · B/C 통신',
+         'A ↔ B: 1·2·3번 핀 · A ↔ C: 6·7·8번 핀', s, steps, table, file)
+
+
+if __name__ == '__main__':
+    out = sys.argv[1]
+    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html')
+    print('ok')

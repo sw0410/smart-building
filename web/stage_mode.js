@@ -5,10 +5,11 @@
 //   pyftsubset Jua-Regular.ttf --text-file=<이 파일과 stage_readout.js 글자> --flavor=woff2 --output-file=web/lib/fonts/jua-stage.woff2
 // (없는 글자는 기본 고딕으로 보일 뿐 동작에는 문제없다)
 
-const ZONE = {
-  JAZZ: { board: 'B', icon: '🎄', name: '트리' },
-  GARDEN: { board: 'C', icon: '✨', name: '울타리 조명' },
+const ZONES_BY_MODE = {
+  garden: { JAZZ: { board: 'B', icon: '🎄', name: '트리' }, GARDEN: { board: 'C', icon: '✨', name: '울타리 조명' } },
+  building: { JAZZ: { board: 'B', icon: '🎷', name: '재즈바 조명' }, GARDEN: { board: 'C', icon: '🎄', name: '옥상 정원 조명' } },
 };
+let ZONE = ZONES_BY_MODE.garden;
 
 const LINES = {
   waiting: '문 좀 열어 줄래? 🥺',
@@ -63,10 +64,10 @@ export function createStageMode({ link, audio, control }) {
     <div class="tc-inner">
       <div class="tc-bear">${BEAR_SVG}</div>
       <p class="tc-eyebrow">MIYUNG · SOYUNG</p>
-      <h2>미융소융 크리스마스 정원</h2>
-      <p class="tc-sub">카드로 문을 열고, 버튼으로 트리를 켜고, 손잡이로 눈을 내려요</p>
+      <h2>미융소융 스마트 빌딩</h2>
+      <p class="tc-sub">조이스틱으로 층을 오가며 조명을 켜고, 옥상에서 크리스마스 정원으로 들어가요</p>
       <div class="tc-boards">
-        <span>🔑 A 보드 · 정원 문</span><span>🎄 B 보드 · 트리 · 눈 · 곰</span><span>✨ C 보드 · 울타리 조명</span>
+        <span>🔑 A 보드 · 출입 인증</span><span>🎷 B 보드 · 재즈바 · 리모컨</span><span>🎄 C 보드 · 옥상 정원</span>
       </div>
       <p class="tc-go">Enter 를 누르면 시작해요 ▶</p>
     </div>`);
@@ -157,6 +158,7 @@ export function createStageMode({ link, audio, control }) {
 
   // ───────── 보드 메시지 엿보기 ─────────
   const lastDone = {};
+  let mode = 'garden';
   let lastReject = '', snowLevel = 0, joyIdleAt = 0, joyMoving = false;
   function onLine(line) {
     let msg; try { msg = JSON.parse(line); } catch { return; }
@@ -186,6 +188,7 @@ export function createStageMode({ link, audio, control }) {
 
     const z = ZONE[msg.node];
     if (!z) return;
+    if (mode === 'building' && msg.type === 'input') return;   // 빌딩 화면은 building.js가 알림을 띄운다
 
     if (msg.type === 'state') {
       heard[msg.node] = Date.now();
@@ -286,5 +289,10 @@ export function createStageMode({ link, audio, control }) {
   });
 
   say(LINES.waiting, 0);
-  return { onLine, enter, leave, say, toast };
+  function setMode(next) {
+    mode = next === 'building' ? 'building' : 'garden';
+    ZONE = ZONES_BY_MODE[mode];
+    if (mode === 'garden') say(idleLine(), 0);
+  }
+  return { onLine, enter, leave, say, toast, setMode };
 }

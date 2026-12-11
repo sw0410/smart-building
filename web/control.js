@@ -157,11 +157,18 @@ export function startControl({ link, view, audio }) {
       open, jazz: pct(jazz), garden: pct(garden), snow, carolOn: !!audio?.on,
     });
   }
-  function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); renderStage(); }
+  function renderAll() {
+    renderAccess(); SPACES.forEach(renderZone); renderInfo(); renderStage();
+    for (const fn of listeners) fn();
+  }
 
   const STEPS = [0, 25, 50, 75, 100];
   const TIMEOUT_MS = 3000;
   let snow = 0, snowEditing = false, lastJoy = '';
+  // 빌딩 화면처럼 입력을 다르게 쓰는 화면이 끼어들 수 있는 자리. true를 돌려주면 여기서 처리 끝.
+  // 조이스틱은 잠겨 있어도 넘기고, 버튼·가변저항은 A가 허용했을 때만 넘긴다.
+  let router = null;
+  const listeners = [];
   function applySnow(v) {
     snow = v;
     view.setSnow?.(v);
@@ -248,10 +255,12 @@ export function startControl({ link, view, audio }) {
       return;
     }
     if (msg.type === 'input' && (msg.event === 'joy' || msg.event === 'wave')) {
+      if (router?.(msg, line)) return;
       handleBear(msg, line);
       return;
     }
     if (msg.type === 'input' && !access.allowed()) return;
+    if (msg.type === 'input' && (msg.event === 'step' || msg.event === 'dial') && router?.(msg, line)) return;
 
     if (msg.type === 'input' && msg.event === 'step') {
       log('보드 → 웹: ' + line, 'to-web');
@@ -359,5 +368,16 @@ export function startControl({ link, view, audio }) {
   };
   access.transport(link.connected ? 'connected' : 'disconnected');
   renderAll();
-  return { canOperate: () => access.allowed(), accessState: () => access.snapshot() };
+  return {
+    canOperate: () => access.allowed(),
+    accessState: () => access.snapshot(),
+    // 빌딩 화면용: 같은 규칙(setLevel)을 거쳐서만 밝기를 바꾼다
+    setRouter: (fn) => { router = typeof fn === 'function' ? fn : null; },
+    onRender: (fn) => { listeners.push(fn); },
+    stepZone: (id) => { const z = zones[id]; if (z) setLevel(id, STEPS.find(v => v > goalOf(z)) ?? 0); },
+    setSnow: (v) => { if (Number.isInteger(v) && v >= 0 && v <= 100) applySnow(v); },
+    snow: () => snow,
+    zone: (id) => { const z = zones[id]; return z && { level: z.level, online: z.online, busy: busy(z), goal: goalOf(z) }; },
+    select,
+  };
 }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>미융소융 크리스마스 정원</title>
+<title>미융소융 스마트 빌딩</title>
 <style>
   /* 제목용 세리프 (lib/fonts, SIL OFL). 인터넷 없이도 뜬다. 한글은 시스템 글꼴. */
   @font-face { font-family: "Cormorant"; font-style: normal; font-weight: 600; font-display: swap; src: url(./lib/fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2"); }
@@ -133,7 +133,7 @@
   .stage { padding: 16px; }
   #view { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #1d1426;
     box-shadow: 0 0 0 1px rgba(217, 178, 111, .45), 0 0 0 6px #1a100c, 0 0 0 7px rgba(217, 178, 111, .2), 0 30px 60px -20px rgba(0,0,0,.7); }
-  #view canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
+  #view canvas { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; touch-action: none; }
   #view::after { content: ''; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(125% 95% at 50% 42%, transparent 58%, rgba(18, 8, 6, .6) 100%); }
   #stageReadout { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2; pointer-events: none;
@@ -261,6 +261,71 @@
 
   footer { text-align: center; padding: 0 0 30px; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--faint); }
 
+  /* ═════════ 빌딩 관제 화면 (차가운 관제실 톤) ═════════ */
+  .mode-switch { display: inline-flex; padding: 3px; border-radius: 12px; border: 1px solid var(--line-2); gap: 3px; }
+  .mode-switch button { border: 0; background: transparent; padding: 7px 12px; }
+  .mode-switch button.on { background: linear-gradient(180deg, var(--brass-hi), var(--brass)); color: #2a170c; }
+  .mode-switch button.on kbd { color: #2a170c; border-color: rgba(42, 23, 12, .4); }
+  body.mode-building #stageReadout, body.mode-building .host, body.mode-garden .bld-hud { display: none !important; }
+  .bld-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; color: #e6f4ff; font-family: var(--sans); }
+  .bh-title { position: absolute; left: 2cqw; top: 1.8cqw; display: flex; align-items: center; gap: .7cqw; font-size: 1.45cqw;
+    letter-spacing: .22em; font-weight: 700; color: #9fdcff; }
+  .bh-title b { letter-spacing: .05em; color: #fff; font-size: 1.6cqw; }
+  .bh-title small { margin-left: .6cqw; font: 500 1.2cqw ui-monospace, Consolas, monospace; letter-spacing: .04em; color: #6fa8c8; }
+  .bh-live { width: .9cqw; height: .9cqw; border-radius: 50%; background: #4dffa6; box-shadow: 0 0 1cqw #4dffa6; animation: blink2 1.6s ease-in-out infinite; }
+  .bh-floors { position: absolute; left: 2cqw; top: 5.2cqw; width: 25cqw; display: flex; flex-direction: column; gap: .7cqw; pointer-events: auto; }
+  .bh-floor { display: grid; grid-template-columns: 3.4cqw 1fr; align-items: stretch; gap: .5cqw; padding: .55cqw; border-radius: 1.1cqw;
+    background: rgba(6, 16, 34, .74); border: .12cqw solid rgba(111, 227, 255, .16); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: border-color .2s, box-shadow .2s; }
+  .bh-floor.sel { border-color: rgba(111, 227, 255, .75); box-shadow: 0 0 1.6cqw rgba(79, 209, 255, .35); }
+  .bh-fl { display: grid; place-items: center; border-radius: .7cqw; background: rgba(111, 227, 255, .08); font: 800 1.55cqw ui-monospace, Consolas, monospace; color: #6fe3ff; }
+  .bh-floor.sel .bh-fl { background: #6fe3ff; color: #06223a; }
+  .bh-cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .45cqw; }
+  .bh-zone { padding: .5cqw .7cqw .55cqw; border-radius: .75cqw; border: .12cqw solid transparent; background: rgba(255, 255, 255, .035); cursor: pointer;
+    transition: background .2s, border-color .2s, transform .2s; }
+  .bh-zone.sel { background: rgba(111, 227, 255, .17); border-color: #6fe3ff; transform: translateX(.3cqw); }
+  .bh-zone.off .bz-bar span { background: #c9505c; }
+  .bz-top { display: flex; align-items: center; gap: .4cqw; font-size: 1.2cqw; white-space: nowrap; }
+  .bz-top b { font-weight: 700; }
+  .bz-ico { font-size: 1.3cqw; }
+  .bz-src { margin-left: auto; font-style: normal; font-size: .82cqw; font-weight: 700; padding: .08cqw .45cqw; border-radius: 99px; }
+  .bz-src.live { background: rgba(77, 255, 166, .16); color: #7dffbd; }
+  .bz-src.dead { background: rgba(255, 107, 122, .2); color: #ff9aa5; }
+  .bz-src.virt { background: rgba(255, 255, 255, .08); color: #9fb3c8; }
+  .bz-bar { height: .42cqw; margin: .45cqw 0 .3cqw; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  .bz-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ffb04a, #ffe7b0); transition: width .4s; }
+  .bz-meta { display: flex; justify-content: space-between; font-size: .98cqw; color: #a9c2d8; white-space: nowrap; }
+
+  .bh-card { position: absolute; right: 2cqw; bottom: 1.8cqw; width: 37cqw; padding: 1cqw 1.4cqw 1.1cqw; border-radius: 1.4cqw;
+    background: rgba(6, 16, 34, .84); border: .14cqw solid rgba(111, 227, 255, .4); box-shadow: 0 1cqw 2.4cqw rgba(0, 0, 0, .45);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .bc-head { display: flex; align-items: center; gap: .8cqw; }
+  .bc-ico { font-size: 2.4cqw; }
+  .bc-where { padding: .15cqw .7cqw; border-radius: 99px; background: #6fe3ff; color: #06223a; font: 800 1.15cqw ui-monospace, Consolas, monospace; }
+  .bc-name { font-size: 2.3cqw; font-weight: 800; color: #fff; }
+  .bc-src { margin-left: auto; font-size: 1.1cqw; font-weight: 700; padding: .25cqw .8cqw; border-radius: 99px; }
+  .bc-src.live { background: rgba(77, 255, 166, .16); color: #7dffbd; }
+  .bc-src.dead { background: rgba(255, 107, 122, .2); color: #ff9aa5; }
+  .bc-src.virt { background: rgba(255, 255, 255, .08); color: #b8c8d8; }
+  .bc-stats { display: flex; gap: 3cqw; margin: .6cqw 0 .7cqw; }
+  .bc-stats small { display: block; font-size: 1cqw; letter-spacing: .12em; color: #7fa6c4; }
+  .bc-stats b { font: 800 2.6cqw ui-monospace, Consolas, monospace; color: #ffd48a; }
+  .bc-stats div + div b { color: #9fdcff; }
+  .bc-keys { display: grid; grid-template-columns: 1fr 1fr; gap: .45cqw .8cqw; font-size: 1.08cqw; color: #c9dcec; }
+  .bc-press { grid-column: 1 / -1; }
+  .bc-keys kbd { font: 700 1cqw var(--sans); padding: .12cqw .5cqw; margin: 0 .25cqw 0 0; border-radius: .4cqw; border: .1cqw solid rgba(111, 227, 255, .45);
+    background: rgba(111, 227, 255, .1); color: #e6f4ff; }
+  .bc-keys em { font-style: normal; color: #fff; font-weight: 700; }
+  .bc-press em { color: #ffd48a; }
+  .bc-lock { display: none; margin-top: .7cqw; padding: .5cqw .9cqw; border-radius: .8cqw; background: rgba(255, 107, 122, .18); color: #ffc2c8; font-size: 1.15cqw; font-weight: 700; }
+  .bh-card.locked .bc-lock { display: block; }
+  .bh-warp { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 35%, #fff8e6, rgba(255, 233, 180, .85) 35%, rgba(255, 210, 140, 0) 75%); }
+  .bld-hud.warping .bh-warp { animation: warp 1.15s ease-in forwards; }
+  .bld-hud.warping .bh-floors, .bld-hud.warping .bh-card { opacity: 0; transition: opacity .4s; }
+  @keyframes warp { 0%, 45% { opacity: 0; } 100% { opacity: 1; } }
+  body.mode-garden #view canvas:not([hidden]) { animation: fadein .7s ease-out; }
+  @keyframes fadein { from { opacity: 0; filter: brightness(2); } }
+
   /* ═════════ 무대 위 장식: 곰 말풍선 · 큰 알림 · 연결 표시 · 반짝이 · 시작 표지 ═════════ */
   .stage-btn { border-color: var(--brass); color: var(--brass-hi); }
   .stage-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; font-family: var(--cute); }
@@ -358,7 +423,7 @@
     </svg>
     <div>
       <p class="eyebrow">MIYUNG · SOYUNG</p>
-      <h1><span class="en">Christmas Garden</span><span class="ko">미융소융 크리스마스 정원</span></h1>
+      <h1><span class="en">Smart Building</span><span class="ko">빌딩 관제 · 옥상 크리스마스 정원</span></h1>
     </div>
   </div>
   <div class="conn">
@@ -377,6 +442,10 @@
   <section class="card stage" aria-label="3D 정원">
     <div id="view"><div id="stageReadout" aria-live="polite"></div></div>
     <div class="stage-bar">
+      <div class="mode-switch" role="group" aria-label="화면">
+        <button type="button" id="modeBld">🏢 빌딩 관제<kbd>1</kbd></button>
+        <button type="button" id="modeGdn">🎄 옥상 정원<kbd>2</kbd></button>
+      </div>
       <div id="chips"></div>
       <div class="view-tools">
         <label class="switch"><input type="checkbox" id="autorot"> 자동으로 둘러보기</label>

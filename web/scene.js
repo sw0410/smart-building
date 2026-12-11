@@ -73,9 +73,11 @@ export function createScene(container) {
 
   const joy = { x: 0, y: 0 };
   const clock = new THREE.Clock();
+  let active = true;   // 빌딩 화면을 보는 동안에는 그리지 않는다 (그래픽 부담 절반)
   (function animate() {
-    const dt = Math.min(clock.getDelta(), 0.05);
     requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (!active) return;
     swingDoors(doors);
     stepBear(bear, joy.x, joy.y, dt);
     rig.tick(dt, bear, clock.elapsedTime);
@@ -187,5 +189,6 @@ export function createScene(container) {
     wave: () => waveBear(bear),
     setSway: (value) => rig.setSway(value),
     resetView: () => rig.reset(),
+    setActive: (on) => { active = !!on; renderer.domElement.hidden = !active; },
   };
 }
