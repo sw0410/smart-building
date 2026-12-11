@@ -414,6 +414,35 @@ def board_C_final(file):
          '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
 
 
+def pot_upright(svg, col, rows):
+    """패널용 16mm 가변저항을 세워서 꽂은 모습 (위에서 본 그림). 다리 3개는 같은 세로줄, 손잡이는 왼쪽."""
+    x = X(col)
+    ys = [Y(r) for r in rows]
+    cy = (ys[0] + ys[-1]) / 2
+    svg.add(f'<rect x="{x - 210}" y="{cy - 16}" width="140" height="32" rx="6" fill="#9ca3af" stroke="#4b5563"/>')
+    for i in range(6):
+        svg.add(f'<line x1="{x - 200 + i * 10}" y1="{cy - 16}" x2="{x - 200 + i * 10}" y2="{cy + 16}" stroke="#6b7280" stroke-width="2"/>')
+    svg.add(f'<rect x="{x - 72}" y="{cy - 62}" width="58" height="124" rx="10" fill="#c7a26b" stroke="#7c5a2a" stroke-width="2"/>')
+    svg.text(x - 43, cy + 5, 'B10K', 11, '#4a3410', 'middle', 800)
+    for y in ys:
+        svg.add(f'<line x1="{x - 14}" y1="{y}" x2="{x}" y2="{y}" stroke="#9ca3af" stroke-width="3"/>')
+        svg.add(f'<circle cx="{x}" cy="{y}" r="5" fill="#fbbf24" stroke="#000"/>')
+    svg.text(x - 140, cy - 26, '손잡이는 옆(왼쪽)으로', 11.5, '#6b7280', 'middle', 700)
+    svg.text(x - 43, ys[-1] + 40, '가변저항 · 세워서 다리 3개', 12, '#c026d3', 'middle', 800)
+
+
+def joy_upright(svg, col, first_row):
+    """HW-504 기판을 세워서 꺾인 핀 5개를 아래로 꽂은 모습 (위에서 본 그림). 스틱은 왼쪽."""
+    x = X(col)
+    y1, y2 = Y(first_row), Y(first_row + 4)
+    cy = (y1 + y2) / 2
+    svg.add(f'<rect x="{x - 168}" y="{cy - 46}" width="150" height="92" rx="12" fill="#1f2937" stroke="#000"/>')
+    svg.add(f'<circle cx="{x - 118}" cy="{cy}" r="38" fill="#111827" stroke="#374151" stroke-width="3"/>')
+    svg.add(f'<rect x="{x - 18}" y="{cy - 100}" width="10" height="200" rx="3" fill="#0f172a"/>')
+    svg.text(x - 93, cy - 58, '조이스틱 HW-504', 12.5, '#0891b2', 'middle', 800)
+    svg.text(x - 93, cy + 66, '기판을 세워서 핀 5개를 아래로', 11.5, '#0891b2', 'middle', 700)
+
+
 def board_B_final(file):
     """B 보드 최종본: LED 없이 버튼 · 가변저항 · 조이스틱. 왼쪽 레일은 쓰지 않는다."""
     s = Svg()
@@ -424,7 +453,7 @@ def board_B_final(file):
     button(s, 27, 29)
     wire(s, hole('b', 19), hole('b', 27), COLOR['btn'], bend=-30)
     wire(s, hole('j', 29), (RAIL['R-'], Y(29)), COLOR['gnd'])
-    pot(s, 'f', [36, 38, 40])
+    pot_upright(s, 'f', [36, 38, 40])
     wire(s, hole('j', 36), (RAIL['R+'], Y(36)), COLOR['pwr'])
     # 30줄 끊김 잇기: 구멍이 겹치지 않게 − 는 25↔34, + 는 27↔33
     split_bridge(s, 'R-', 25, 34, out=48)
@@ -437,10 +466,7 @@ def board_B_final(file):
     wire(s, hole('h', 40), hole('j', 8), COLOR['gnd'], bend=96, width=4)
     JR = 47
     jx0 = X('f')
-    s.add(f'<rect x="{jx0 - 40}" y="{Y(JR) - 16}" width="34" height="{Y(JR + 4) - Y(JR) + 32}" rx="6" fill="#111827" stroke="#000"/>')
-    s.add(f'<circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="15" fill="#374151"/><circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="8" fill="#0f172a"/>')
-    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 - 6, '조이스틱 HW-504', 12.5, '#0891b2', 'end', 800)
-    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 + 12, '핀 5개를 f열에 꽂아 세우기', 11.5, '#0891b2', 'end', 700)
+    joy_upright(s, 'f', JR)
     jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(JR))), ('+5V', COLOR['pwr'], (RAIL['R+'], Y(JR + 1))),
              ('VRx', COLOR['joy'], hole('i', 9)), ('VRy', COLOR['joy'], hole('i', 7)), ('SW', COLOR['joy'], hole('i', 20))]
     for i, (name, color, dest) in enumerate(jpins):
@@ -480,8 +506,8 @@ def board_B_final(file):
     steps = ['C와 같아요: Pico 1~20줄, A로 3선, 버튼(19줄 → 27줄, 29줄 → − 레일)',
              '<b>오른쪽 위 세 번째 핀(GND 38)</b> → 파란 − 줄, <b>다섯 번째 핀(3V3 36)</b> → 빨간 + 줄. 맨 위 두 핀(5V)은 비우기',
              '<b>30줄에서 레일이 끊겨요</b>: 선 2개로 − 줄 위·아래(25↔34줄), + 줄 위·아래(27↔33줄) 잇기. <b>구멍 하나에 선 하나</b>',
-             '가변저항 36·38·40줄: 36 → + 레일, 38(가운데) → GP26, 40 → AGND',
-             '조이스틱 47~51줄에 꽂아 세우기 (GND · +5V · VRx · VRy · SW 순서 확인). +5V 핀도 <b>3V3(+ 레일)</b>로',
+             '가변저항은 <b>세워서</b> 다리 3개를 f열 36·38·40줄에 (손잡이는 옆으로). 36 → + 레일, 38(가운데) → GP26, 40 → AGND',
+             '조이스틱은 <b>기판을 세워서</b> 꺾인 핀 5개를 f열 47~51줄에. 기판 글씨 <b>GND가 47줄</b>, SW가 51줄. +5V 핀도 <b>3V3(+ 레일)</b>로',
              'LED · 저항 · 왼쪽 레일 선은 <b>없음</b>. 안 되는 선이 있으면 <b>점퍼선부터 바꿔 보기</b>']
     page('B 보드 최종 배선 — 버튼 · 가변저항 · 조이스틱 (LED 없음)',
          '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
