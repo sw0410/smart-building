@@ -4,6 +4,7 @@
 import { SPACES, START, byId } from './spaces.js';
 import { createAccessGate } from './access.js';
 import { log } from './log.js';
+import { stageMarkup } from './stage_readout.js';
 
 export function startControl({ link, view, audio }) {
   const $ = (id) => document.getElementById(id);
@@ -38,7 +39,7 @@ export function startControl({ link, view, audio }) {
   for (const s of [...SPACES].reverse()) {
     const c = document.createElement('button');
     c.className = 'chip'; c.id = 'chip-' + s.id;
-    c.innerHTML = `<span class="dot"></span>${s.floor === 'RF' ? '' : s.floor + 'F '}${s.name}`;
+    c.innerHTML = `<span class="dot"></span>${s.floor === 'RF' || s.floor === 'GD' ? '' : s.floor + 'F '}${s.name}`;
     c.onclick = () => select(s.id);
     $('chips').appendChild(c);
   }
@@ -47,7 +48,7 @@ export function startControl({ link, view, audio }) {
   function renderZone(s) {
     const z = zones[s.id];
     const sel = s.id === selected;
-    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z) });
+    view.setZone(s.id, { level: z.level, online: z.online, selected: sel, pending: busy(z), target: goalOf(z) });
     audio?.setZone(s.id, { level: z.level, online: z.online && access.allowed() });          // 조명이 켜진 만큼 음악 볼륨
     view.setLock?.(s.id, s.lock ? (access.allowed() ? 'open' : 'locked') : null);
     const chip = $('chip-' + s.id);
@@ -58,7 +59,7 @@ export function startControl({ link, view, audio }) {
   }
   function renderInfo() {
     const s = byId(selected), z = zones[selected];
-    const where = s.floor === 'RF' ? '옥상' : s.floor + '층';
+    const where = s.floor === 'RF' ? '옥상' : s.floor === 'GD' ? '정원' : s.floor + '층';
     let st;
     if (!s.physical) st = '<span class="tag virt">웹이 관리</span>';
     else if (!z.online) st = '<span class="tag unknown">확인 불가</span>';
@@ -82,10 +83,10 @@ export function startControl({ link, view, audio }) {
       $('rng').value = v; $('rngVal').textContent = v;
     }
     if (!access.allowed()) {
-      $('ctlNote').textContent = 'A의 등록 열쇠고리 또는 실물 키패드 PIN으로 전체 조작을 허용해 주세요. 연결과 UID 확인은 잠긴 상태에서도 가능합니다.';
+      $('ctlNote').textContent = 'A의 등록 열쇠고리로 정원 문을 열어 주세요. 연결과 UID 확인은 잠긴 상태에서도 가능합니다.';
     } else if (sc !== 'zone') {
       const names = targetsOf(sc).map(id => byId(id).name).join(', ');
-      $('ctlNote').textContent = `대상: ${sc === 'floor' ? where + ' 전체' : '건물 전체'} (${names}) · 실물 구역에만 명령이 나가고, 확인 불가 구역은 건너뜁니다.`;
+      $('ctlNote').textContent = `대상: ${sc === 'floor' ? where + ' 전체' : '정원 전체'} (${names}) · 실물 구역에만 명령이 나가고, 확인 불가 구역은 건너뜁니다.`;
     } else {
       $('ctlNote').textContent = locked ? '보드 소식이 없어 조작을 잠갔습니다. 연결되면 보드 값부터 다시 맞춥니다.'
         : s.physical ? '실물 구역: 보드가 적용을 보고해야 화면이 바뀝니다.'
@@ -101,35 +102,39 @@ export function startControl({ link, view, audio }) {
   function renderAccess() {
     const state = access.snapshot();
     const simulation = link.kind === 'mock' ? '모의 인증 · 실제 보드 아님'
-      : link.kind === 'rehearsal' ? '리허설 인증 · 실물 리더 아님' : 'A 보드 · RFID / 키패드';
+      : link.kind === 'rehearsal' ? '리허설 인증 · 실물 리더 아님' : 'A 보드 · RFID';
     $('accessMode').textContent = simulation;
     $('accessStatus').textContent = state.allowed ? '전체 조작 허용' : '전체 조작 잠김';
     $('accessStatus').className = 'tag ' + (state.allowed ? 'ok' : 'unknown');
     $('accessPanel').classList.toggle('authorized', state.allowed);
     $('accessRemaining').textContent = state.allowed
-      ? `남은 시간 ${Math.ceil(state.remaining_ms / 1000)}초 · ${state.method === 'pin' ? '키패드' : 'RFID'} 인증 · 다시 잠금 또는 *로 잠글 수 있습니다.` : '';
+      ? (state.remaining_ms === 0
+        ? '자동 재잠금 없음 · RFID 인증 · 다시 잠금 버튼으로 잠글 수 있습니다.'
+        : `남은 시간 ${Math.ceil(state.remaining_ms / 1000)}초 · ${state.method === 'pin' ? '키패드' : 'RFID'} 인증 · 다시 잠금으로 잠글 수 있습니다.`) : '';
     const hints = {
       unconfigured: '아직 등록된 UID가 없습니다. 아래 UID를 A의 config.py ACCESS_ALLOWED_UIDS에 등록한 뒤 A를 재부팅하세요.',
       unregistered: '등록되지 않은 태그입니다. A에 등록된 열쇠고리를 사용해 주세요.',
       reader_error: 'A의 RFID 리더를 확인할 수 없습니다. RC522 연결과 설정을 확인해 주세요.',
-      expired: '5분 허용 시간이 끝났습니다. 열쇠고리 또는 실물 키패드로 다시 인증해 주세요.',
-      pin_granted: '키패드 인증 완료. 조명·카페·음악을 조작할 수 있습니다.',
+      expired: '허용 시간이 끝났습니다. 등록 열쇠고리로 다시 인증해 주세요.',
+      pin_granted: '키패드 인증 완료. 트리·울타리 조명과 음악을 조작할 수 있습니다.',
       pin_invalid: 'PIN이 일치하지 않습니다. 실물 키패드에서 다시 입력하고 #을 누르세요.',
       pin_locked_out: 'PIN 실패가 3회 누적되었습니다. 잠시 기다리거나 등록된 RFID 열쇠고리를 사용해 주세요.',
       pin_cleared: '키패드 입력을 지웠습니다. 숫자 입력 후 #으로 확인하세요.',
       pin_unconfigured: 'A의 PIN 설정이 필요합니다. 키패드 배선 순서 보정과 PIN 설정을 확인하세요.',
       keypad_error: '키패드를 확인할 수 없습니다. A의 키패드 연결과 설정을 확인하세요.',
     };
-    $('accessHint').textContent = !state.connected ? 'A 보드를 연결한 뒤 등록 열쇠고리 또는 실물 키패드로 인증해 주세요.'
+    $('accessHint').textContent = !state.connected ? 'A 보드를 연결한 뒤 등록 열쇠고리로 인증해 주세요.'
       : state.clientReason === 'timeout' ? '3초 동안 A의 인증 상태를 받지 못해 잠갔습니다. 연결을 확인하고 다시 인증해 주세요.'
       : state.clientReason === 'expired' ? hints.expired
       : state.waitingForLock ? (hints[state.reason] || 'A의 잠금 확인을 기다리는 중입니다. 이전 연결의 권한은 사용하지 않습니다.')
-      : hints[state.reason] || (state.allowed ? '조명·카페·음악을 조작할 수 있습니다.' : 'A의 등록 열쇠고리 또는 실물 키패드 PIN으로 5분 동안 전체 조작을 허용합니다.');
+      : hints[state.reason] || (state.allowed ? '트리·울타리 조명과 음악을 조작할 수 있습니다. 자동으로 다시 잠그지 않습니다.' : 'A의 등록 열쇠고리로 정원 문을 엽니다. 키패드는 사용하지 않습니다.');
     $('readerStatus').textContent = state.reader === 'ready' ? 'RFID: 준비됨' : 'RFID: 확인 필요 · 키패드는 별도로 사용할 수 있습니다.';
     $('keypadStatus').textContent = state.keypad === 'ready' && state.pin_configured
       ? '키패드: 준비됨 · 숫자 입력 → # 확인 / * 지우기·다시 잠금'
-      : state.keypad === 'unavailable' ? '키패드: 연결 확인 필요'
-      : '키패드: 배선 순서 보정 또는 PIN 설정 필요 · 설정 전에는 해제되지 않습니다.';
+      : '키패드: 사용 안 함 · 문은 등록 카드로만 열립니다.';
+    const pinLine = $('pinProgress').parentElement;
+    const pinOn = state.keypad === 'ready' && state.pin_configured;
+    if (pinLine) pinLine.hidden = !pinOn;
     $('pinProgress').textContent = `입력 ${state.pin_length}자리 ${'●'.repeat(state.pin_length)}`;
     $('pinAttempts').textContent = state.pin_retry_ms > 0
       ? `PIN 재시도 ${Math.ceil(state.pin_retry_ms / 1000)}초 후 · RFID는 계속 사용 가능`
@@ -139,13 +144,56 @@ export function startControl({ link, view, audio }) {
     $('lockAccess').disabled = !state.connected;
     $('sound').disabled = !state.allowed;
     audio?.setAccess?.(state.allowed);
-    $('sound').textContent = audio?.on ? '소리 끄기' : '소리 켜기';
+    $('sound').textContent = audio?.on ? '캐럴 끄기' : '캐럴 켜기';
     $('sound').classList.toggle('on', !!audio?.on);
   }
-  function renderAll() { renderAccess(); SPACES.forEach(renderZone); renderInfo(); }
+  function renderStage() {
+    const el = $('stageReadout');
+    if (!el) return;
+    const jazz = zones.JAZZ, garden = zones.GARDEN;
+    const pct = (z) => z?.online ? `${z.level}%` : '—';
+    const open = access.allowed();
+    el.innerHTML = stageMarkup({
+      open, jazz: pct(jazz), garden: pct(garden), snow, carolOn: !!audio?.on,
+    });
+  }
+  function renderAll() {
+    renderAccess(); SPACES.forEach(renderZone); renderInfo(); renderStage();
+    for (const fn of listeners) fn();
+  }
 
   const STEPS = [0, 25, 50, 75, 100];
   const TIMEOUT_MS = 3000;
+  let snow = 0, snowEditing = false, lastJoy = '';
+  // 빌딩 화면처럼 입력을 다르게 쓰는 화면이 끼어들 수 있는 자리. true를 돌려주면 여기서 처리 끝.
+  // 조이스틱은 잠겨 있어도 넘기고, 버튼·가변저항은 A가 허용했을 때만 넘긴다.
+  let router = null;
+  const listeners = [];
+  function applySnow(v) {
+    snow = v;
+    view.setSnow?.(v);
+    if (!snowEditing) {
+      $('snow').value = String(v);
+      $('snowVal').textContent = String(v);
+    }
+  }
+  function handleBear(msg, line) {
+    if (msg.node !== 'JAZZ') return;
+    if (msg.event === 'wave') {
+      log('보드 → 웹: ' + line, 'to-web');
+      view.wave?.();
+      return;
+    }
+    const x = msg.x, y = msg.y;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < -100 || x > 100 || y < -100 || y > 100) {
+      log('  잘못된 joy 값, 무시', 'note');
+      return;
+    }
+    const key = x + ',' + y;
+    if (key !== lastJoy) { log('보드 → 웹: ' + line, 'to-web'); lastJoy = key; }
+    view.setJoy?.(x, y);
+  }
+  applySnow(0);
   const PHYSICAL = new Set(SPACES.filter(s => s.physical).map(s => s.id));
   let aSource = null;   // A가 link로 알려 준 노드 종류 ('UART' = 실물, 'MOCK' = A 안의 모의 노드)
   let seq = 0, lastLogged = {};   // 구역별 마지막으로 기록한 state 줄
@@ -206,7 +254,13 @@ export function startControl({ link, view, audio }) {
       log('  B/C 태그 입력은 전체 인증에 사용하지 않습니다. A 리더를 사용해 주세요.', 'note');
       return;
     }
+    if (msg.type === 'input' && (msg.event === 'joy' || msg.event === 'wave')) {
+      if (router?.(msg, line)) return;
+      handleBear(msg, line);
+      return;
+    }
     if (msg.type === 'input' && !access.allowed()) return;
+    if (msg.type === 'input' && (msg.event === 'step' || msg.event === 'dial') && router?.(msg, line)) return;
 
     if (msg.type === 'input' && msg.event === 'step') {
       log('보드 → 웹: ' + line, 'to-web');
@@ -215,7 +269,9 @@ export function startControl({ link, view, audio }) {
     } else if (msg.type === 'input' && msg.event === 'dial') {
       log('보드 → 웹: ' + line, 'to-web');
       const v = msg.value;
-      if (Number.isInteger(v) && v >= 0 && v <= 100) setLevel(msg.node, v);   // 밝기는 여전히 웹이 정해 set으로 보냄
+      if (!Number.isInteger(v) || v < 0 || v > 100) return;
+      if (msg.node === 'JAZZ') applySnow(v);   // B 가변저항은 눈의 양. 밝기 set으로 바꾸지 않는다.
+      else setLevel(msg.node, v);
     } else if (msg.type === 'state') {
       const validLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
       const validSeq = msg.seq === null || (Number.isInteger(msg.seq) && msg.seq >= 0);
@@ -253,6 +309,13 @@ export function startControl({ link, view, audio }) {
 
   // ───────── 조작판 ─────────
   $('rng').addEventListener('input', () => { if (!access.allowed()) return; editing = true; $('rngVal').textContent = $('rng').value; });
+  $('snow').addEventListener('input', () => {
+    snowEditing = true;
+    const v = Number($('snow').value);
+    $('snowVal').textContent = String(v);
+    if (Number.isInteger(v) && v >= 0 && v <= 100) applySnow(v);
+  });
+  $('snow').addEventListener('change', () => { snowEditing = false; });
   // 대상(이 구역 / 이 층 / 건물 전체)의 구역마다 setLevel을 부른다
   function applyLevel(lv, ids) {
     if (!access.allowed()) return;
@@ -266,6 +329,20 @@ export function startControl({ link, view, audio }) {
   document.querySelectorAll('input[name=scope]').forEach(r => r.addEventListener('change', renderAll));
 
   $('autorot').addEventListener('change', () => view.setSway($('autorot').checked));
+  function restoreView() {
+    $('autorot').checked = false;
+    view.setSway(false);
+    view.resetView?.();
+  }
+  $('resetView').addEventListener('click', restoreView);
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code !== 'KeyR') return;
+    e.preventDefault();
+    restoreView();
+  });
   $('lockAccess').addEventListener('click', () => access.lock());
   $('copyUid').addEventListener('click', async () => {
     const uid = access.snapshot().uid;
@@ -291,5 +368,16 @@ export function startControl({ link, view, audio }) {
   };
   access.transport(link.connected ? 'connected' : 'disconnected');
   renderAll();
-  return { canOperate: () => access.allowed(), accessState: () => access.snapshot() };
+  return {
+    canOperate: () => access.allowed(),
+    accessState: () => access.snapshot(),
+    // 빌딩 화면용: 같은 규칙(setLevel)을 거쳐서만 밝기를 바꾼다
+    setRouter: (fn) => { router = typeof fn === 'function' ? fn : null; },
+    onRender: (fn) => { listeners.push(fn); },
+    stepZone: (id) => { const z = zones[id]; if (z) setLevel(id, STEPS.find(v => v > goalOf(z)) ?? 0); },
+    setSnow: (v) => { if (Number.isInteger(v) && v >= 0 && v <= 100) applySnow(v); },
+    snow: () => snow,
+    zone: (id) => { const z = zones[id]; return z && { level: z.level, online: z.online, busy: busy(z), goal: goalOf(z) }; },
+    select,
+  };
 }

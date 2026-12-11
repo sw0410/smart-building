@@ -45,10 +45,19 @@ export function createMockLink(container) {
   function makeBoard(id, keyName) {
     const el = document.createElement('div');
     el.className = 'panel board';
+    const joypad = id === 'JAZZ' ? `<div class="joypad" aria-label="곰 이동">
+        <button type="button" class="joy up" data-x="0" data-y="100">▲</button>
+        <button type="button" class="joy left" data-x="-100" data-y="0">◀</button>
+        <button type="button" class="wave">손</button>
+        <button type="button" class="joy right" data-x="100" data-y="0">▶</button>
+        <button type="button" class="joy down" data-x="0" data-y="-100">▼</button>
+      </div>
+      <p style="font-size:12px;color:#ccc">방향키 걷기 · E 손 흔들기<br>가변저항은 눈의 양</p>` : '';
     el.innerHTML = `<h3>가상 보드 · ${id}</h3><div class="led"></div>
       <p>LED: <span class="lv">0</span>% <span class="ph" style="font-size:12px;color:#aaa"></span></p>
       <div class="knobRow"><div class="knob" title="드래그해서 돌리기 (휠도 됨)"></div>
-        <div class="knobVal">가변저항<br><b class="kv">0</b> / 100</div></div>
+        <div class="knobVal">${id === 'JAZZ' ? '눈 가변저항' : '가변저항'}<br><b class="kv">0</b> / 100</div></div>
+      ${joypad}
       <button class="b">버튼 (${keyName})</button><button class="plug">선 뽑기</button>
       <p style="font-size:13px"><label><input type="checkbox" class="slow"> 느린 응답(1초)</label></p>`;
     container.appendChild(el);
@@ -149,10 +158,61 @@ export function createMockLink(container) {
   window.mock = { ...boards, A: { tap: uid => access.tap(uid), key: key => access.key(key), link } };   // 시험용: 콘솔에서 mock.JAZZ.turnTo(80) 처럼 돌려 볼 수 있음
   makeReaderPanel(container, uid => access.tap(uid), 'mock', key => access.key(key));
 
+  const stick = { x: 0, y: 0, kx: 0, ky: 0, lastSent: null, lastSentAt: 0 };
+  const clampStick = (v) => Math.max(-100, Math.min(100, v));
+  function publishJoy() {
+    const v = { x: clampStick(stick.x + stick.kx), y: clampStick(stick.y + stick.ky) };
+    const now = performance.now();
+    const prev = stick.lastSent;
+    const changed = !prev || prev.x !== v.x || prev.y !== v.y;
+    if (!changed) {
+      if ((v.x === 0 && v.y === 0) || now - stick.lastSentAt < 200) return;
+    } else if (!prev && v.x === 0 && v.y === 0) {
+      stick.lastSent = { x: 0, y: 0 };
+      return;
+    } else if (prev && now - stick.lastSentAt < 50 && !(v.x === 0 && v.y === 0)) {
+      return;
+    }
+    stick.lastSent = { x: v.x, y: v.y };
+    stick.lastSentAt = now;
+    boards.JAZZ.print({ type: 'input', node: 'JAZZ', event: 'joy', x: v.x, y: v.y });
+  }
+  function holdPad(x, y) { stick.x = x; stick.y = y; publishJoy(); }
+  const padRoot = typeof container.querySelector === 'function' ? container.querySelector('.joypad') : null;
+  if (padRoot) {
+    padRoot.querySelectorAll('.joy').forEach(button => {
+      const on = (e) => { e.preventDefault(); holdPad(Number(button.dataset.x), Number(button.dataset.y)); };
+      const off = () => holdPad(0, 0);
+      button.addEventListener('pointerdown', on);
+      button.addEventListener('pointerup', off);
+      button.addEventListener('pointerleave', off);
+    });
+    padRoot.querySelector('.wave')?.addEventListener('click', () => {
+      boards.JAZZ.print({ type: 'input', node: 'JAZZ', event: 'wave' });
+    });
+  }
+  setInterval(publishJoy, 50);
+
   addEventListener('keydown', (e) => {
     if (e.repeat || e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') { e.preventDefault(); boards.JAZZ.pressButton(); }
     if (e.code === 'KeyG') boards.GARDEN.pressButton();
+    if (e.code === 'KeyE') { e.preventDefault(); boards.JAZZ.print({ type: 'input', node: 'JAZZ', event: 'wave' }); }
+    const keyX = e.code === 'ArrowRight' || e.code === 'KeyD' ? 100 : e.code === 'ArrowLeft' || e.code === 'KeyA' ? -100 : null;
+    const keyY = e.code === 'ArrowUp' || e.code === 'KeyW' ? 100 : e.code === 'ArrowDown' || e.code === 'KeyS' ? -100 : null;
+    if (keyX === null && keyY === null) return;
+    e.preventDefault();
+    if (keyX !== null) stick.kx = keyX;
+    if (keyY !== null) stick.ky = keyY;
+    publishJoy();
+  });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { if (stick.kx > 0) stick.kx = 0; }
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { if (stick.kx < 0) stick.kx = 0; }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { if (stick.ky > 0) stick.ky = 0; }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { if (stick.ky < 0) stick.ky = 0; }
+    else return;
+    publishJoy();
   });
   return link;
 }

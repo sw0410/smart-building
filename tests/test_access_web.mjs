@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createBear, regionAt, canOccupy, setGateOpen, stepBear, BOUNDS } from '../web/garden_bear.js';
 import { createAccessGate, validAccess } from '../web/access.js';
 import { createMockAccess, MOCK_REGISTERED_UID, MOCK_REJECTED_UID } from '../web/mock_access.js';
 import { startControl } from '../web/control.js';
@@ -78,7 +79,7 @@ function dom(t) {
   }
   return { get, scope, presets, scopes, override, timers,
     advance(ms, intervals = true) { now += ms; flushTimeouts(); if (intervals) for (const fn of [...timers.values()]) fn(); flushTimeouts(); },
-    key(code, key = '') { for (const fn of listeners.get('keydown') ?? []) fn({ code, key, target: { tagName: 'DIV' }, preventDefault() {}, repeat: false }); },
+    key(code, key = '', tag = 'DIV') { for (const fn of listeners.get('keydown') ?? []) fn({ code, key, target: { tagName: tag }, preventDefault() {}, repeat: false }); },
   };
 }
 
@@ -86,13 +87,16 @@ function controller(t, customLink) {
   const h = dom(t), sent = [], visible = {}, locks = {};
   const link = customLink?.(h) ?? { kind: 'serial', connected: false, send: line => sent.push(JSON.parse(line)) };
   const audio = { on: false, allowed: false, setAccess(value) { this.allowed = value; if (!value) this.on = false; }, setZone() {} };
-  const view = { canvas: h.get('canvas'), pickAt() {}, setSway() {},
-    setZone(id, state) { visible[id] = state; }, setLock(id, value) { locks[id] = value; } };
+  const seen = { snow: 0, joy: null, waves: 0, resets: 0, sway: false };
+  const view = { canvas: h.get('canvas'), pickAt() {}, setSway(v) { seen.sway = v; },
+    setZone(id, state) { visible[id] = state; }, setLock(id, value) { locks[id] = value; },
+    setSnow(v) { seen.snow = v; }, setJoy(x, y) { seen.joy = { x, y }; }, wave() { seen.waves += 1; },
+    resetView() { seen.resets += 1; } };
   const control = startControl({ link, view, audio });
   const emit = message => link.onLine(JSON.stringify(message));
   const state = (node = 'JAZZ', patch = {}) => emit({ type: 'state', node, seq: 0, level: 25, target: 25, phase: 'done', ...patch });
   const connect = () => { link.connected = true; link.onStatus('connected'); emit(report()); state(); state('GARDEN'); };
-  return { ...h, sent, visible, locks, link, audio, control, emit, state, connect,
+  return { ...h, sent, visible, locks, seen, link, audio, control, emit, state, connect,
     select(id) { h.get('chip-' + id).onclick(); },
     slider(value) { h.get('rng').value = String(value); h.get('rng').dispatch('change'); },
   };
@@ -131,40 +135,48 @@ test('access report validates fields and PIN authorization survives a failed RFI
   now += 1000; gate.tick(); assert.equal(gate.allowed(), false);
 });
 
-test('locked controls block virtual CAFE, slider, presets, floor/all/alloff, step/dial and legacy tags', t => {
+test('locked controls block slider, presets, floor/all/alloff, step/dial and legacy tags; bear still moves', t => {
   const h = controller(t); h.connect();
   assert.equal(h.control.canOperate(), false);
   assert.equal(h.get('sound').disabled, true);
-  assert.equal(h.locks.JAZZ, 'locked'); assert.equal(h.locks.GARDEN, 'locked');
+  assert.equal(h.locks.JAZZ, null); assert.equal(h.locks.GARDEN, 'locked');
   for (const scope of ['zone', 'floor', 'all']) {
-    h.scope.value = scope; h.select('CAFE'); h.slider(0); h.presets[0].dispatch('click'); h.get('alloff').dispatch('click');
-    assert.equal(h.visible.CAFE.level, 60);
+    h.scope.value = scope; h.select('JAZZ'); h.slider(0); h.presets[0].dispatch('click'); h.get('alloff').dispatch('click');
+    assert.equal(h.visible.JAZZ.level, 25);
   }
   h.emit({ type: 'input', node: 'JAZZ', event: 'step' });
   h.emit({ type: 'input', node: 'GARDEN', event: 'dial', value: 90 });
+  h.emit({ type: 'input', node: 'JAZZ', event: 'dial', value: 90 });
   h.emit({ type: 'input', node: 'JAZZ', event: 'tag', uid: MOCK_REGISTERED_UID });
+  h.emit({ type: 'input', node: 'JAZZ', event: 'joy', x: 25, y: -8 });
+  h.emit({ type: 'input', node: 'JAZZ', event: 'wave' });
+  h.emit({ type: 'input', node: 'JAZZ', event: 'joy', x: 101, y: 0 });
   assert.equal(h.control.canOperate(), false);
+  assert.equal(h.seen.snow, 0);
+  assert.deepEqual(h.seen.joy, { x: 25, y: -8 });
+  assert.equal(h.seen.waves, 1);
   assert.equal(h.sent.filter(message => message.type === 'set').length, 0);
   assert.ok(h.scopes.every(input => input.disabled));
   h.emit(null); h.emit([]); // malformed JSON values do not crash the controller
 });
 
-test('both A authentication methods unlock the same controls and both doors; disconnect closes immediately', t => {
+test('both A authentication methods unlock the same controls and the garden gate; disconnect closes immediately', t => {
   const h = controller(t); h.connect();
   h.emit(grant({ node: undefined }));
   assert.equal(h.control.canOperate(), true);
-  assert.equal(h.locks.JAZZ, 'open'); assert.equal(h.locks.GARDEN, 'open');
-  h.select('CAFE'); h.slider(85); assert.equal(h.visible.CAFE.level, 85);
+  assert.equal(h.locks.JAZZ, null); assert.equal(h.locks.GARDEN, 'open');
   h.select('JAZZ'); h.slider(30); assert.equal(h.sent.at(-1).level, 30);
   h.emit({ type: 'input', node: 'JAZZ', event: 'step' }); assert.equal(h.sent.at(-1).level, 50);
-  h.emit({ type: 'input', node: 'GARDEN', event: 'dial', value: 70 }); assert.equal(h.sent.at(-1).level, 70);
+  h.emit({ type: 'input', node: 'JAZZ', event: 'dial', value: 70 });
+  assert.equal(h.seen.snow, 70); assert.equal(h.sent.at(-1).level, 50);
+  h.emit({ type: 'input', node: 'GARDEN', event: 'dial', value: 40 }); assert.equal(h.sent.at(-1).level, 40);
   h.link.connected = false; h.link.onStatus('disconnected');
   assert.equal(h.control.canOperate(), false); assert.equal(h.audio.allowed, false);
-  assert.equal(h.locks.JAZZ, 'locked'); assert.equal(h.locks.GARDEN, 'locked');
-  const count = h.sent.length; h.select('CAFE'); h.slider(0); assert.equal(h.visible.CAFE.level, 85); assert.equal(h.sent.length, count);
+  assert.equal(h.locks.JAZZ, null); assert.equal(h.locks.GARDEN, 'locked');
+  const count = h.sent.length; h.select('JAZZ'); h.slider(0); assert.equal(h.visible.JAZZ.level, 25); assert.equal(h.sent.length, count);
   h.connect(); h.emit(grant({ method: 'pin', reason: 'pin_granted', reader: 'unavailable' }));
   assert.equal(h.control.canOperate(), true); assert.equal(h.get('sound').disabled, false);
-  h.select('CAFE'); h.slider(40); assert.equal(h.visible.CAFE.level, 40);
+  h.select('GARDEN'); h.slider(40); assert.equal(h.sent.at(-1).level, 40);
   h.get('lockAccess').dispatch('click'); assert.equal(h.control.canOperate(), false);
   assert.deepEqual(h.sent.at(-1), { type: 'access', action: 'lock' });
 });
@@ -184,22 +196,40 @@ test('node messages cannot keep access alive; UID and masked PIN status remain r
   assert.equal(h.control.canOperate(), false);
 });
 
-test('mock A PIN lockout does not disable RFID; PIN data never appears in reports', () => {
+test('mock access is RFID only and does not auto-relock', () => {
   let now = 1000; const messages = [];
   const mock = createMockAccess(message => messages.push(message), () => now);
   mock.lock(); mock.tap(MOCK_REJECTED_UID); assert.equal(mock.allowed(), false);
-  for (let i = 0; i < 3; i++) { mock.key('9'); mock.key('#'); }
-  assert.equal(messages.at(-1).reason, 'pin_locked_out'); assert.equal(messages.at(-1).pin_retry_ms, 30000);
-  for (const key of '1234#') mock.key(key);
+  for (const key of '1234#*') mock.key(key);
   assert.equal(mock.allowed(), false);
-  mock.tap(MOCK_REGISTERED_UID); assert.equal(mock.allowed(), true);
+  assert.equal(messages.at(-1).reason, 'unregistered');
+  mock.tap(MOCK_REGISTERED_UID);
+  assert.equal(mock.allowed(), true);
   assert.equal(messages.at(-1).method, 'rfid');
-  mock.key('*'); assert.equal(mock.allowed(), false);
-  now += 30000; mock.status();
-  for (const key of '1234#') mock.key(key);
-  assert.equal(mock.allowed(), true); assert.equal(messages.at(-1).method, 'pin');
-  now += 300000; mock.status(); assert.equal(mock.allowed(), false); assert.equal(messages.at(-1).reason, 'expired');
+  assert.equal(messages.at(-1).remaining_ms, 0);
+  assert.equal(messages.at(-1).keypad, 'unavailable');
+  now += 300000; mock.status();
+  assert.equal(mock.allowed(), true);
+  assert.notEqual(messages.at(-1).reason, 'expired');
+  mock.tap(MOCK_REGISTERED_UID); assert.equal(mock.allowed(), false);
   assert.ok(messages.every(message => !('pin' in message) && !('digits' in message) && !('password' in message)));
+});
+
+test('unlocked remaining_ms 0 means no auto relock', () => {
+  assert.equal(validAccess(grant({ remaining_ms: 0 })), true);
+  let now = 1000;
+  const gate = createAccessGate({ now: () => now });
+  gate.transport('connected');
+  gate.receive(report());
+  gate.receive(grant({ remaining_ms: 0 }));
+  assert.equal(gate.allowed(), true);
+  for (let i = 0; i < 160; i++) {
+    now += 2500; // stay inside the 3s link watchdog, but pass the old 5-minute session
+    gate.receive(grant({ remaining_ms: 0, reason: 'status' }));
+    gate.tick();
+  }
+  assert.equal(gate.allowed(), true);
+  assert.equal(gate.snapshot().remaining_ms, 0);
 });
 
 test('browser mock rejects raw SET and old B tags while locked; keyboard step works only after A auth', t => {
@@ -275,4 +305,101 @@ test('serial releases stream locks before reconnect and retains fragmented line 
   assert.equal(writes.length, 2);
   assert.ok(writes.every(line => JSON.parse(line).action === 'lock'));
   await link.disconnect(); assert.equal(second.closed, 1);
+});
+
+test('bear is blocked by a locked gate, can enter when it opens, and stays inside if it locks again', () => {
+  const bear = createBear();
+  assert.equal(bear.home, 'outside');
+  assert.equal(regionAt(bear.x, bear.z), 'outside');
+  for (let i = 0; i < 80; i++) stepBear(bear, 0, 100, 0.05);
+  assert.equal(bear.home, 'outside');
+  assert.equal(regionAt(bear.x, bear.z), 'outside');
+  assert.ok(bear.z >= BOUNDS.outside.minZ);
+  setGateOpen(bear, true);
+  for (let i = 0; i < 80; i++) stepBear(bear, 0, 100, 0.05);
+  assert.equal(bear.home, 'inside');
+  assert.equal(regionAt(bear.x, bear.z), 'inside');
+  setGateOpen(bear, false);
+  for (let i = 0; i < 40; i++) stepBear(bear, 0, -100, 0.05);
+  assert.equal(bear.home, 'inside');
+  assert.equal(regionAt(bear.x, bear.z), 'inside');
+  for (let i = 0; i < 80; i++) stepBear(bear, 100, 0, 0.05);
+  assert.ok(bear.x <= BOUNDS.inside.maxX);
+  assert.equal(bear.home, 'inside');
+  for (let i = 0; i < 80 && bear.x > 0.2; i++) stepBear(bear, -100, 0, 0.05);
+  assert.ok(Math.abs(bear.x) <= BOUNDS.gate.maxX);
+  setGateOpen(bear, true);
+  for (let i = 0; i < 100; i++) stepBear(bear, 0, -100, 0.05);
+  assert.equal(bear.home, 'outside');
+  assert.equal(regionAt(bear.x, bear.z), 'outside');
+});
+
+test('the cabin blocks the bear and the ground in front of it stays walkable', () => {
+  const bear = createBear();
+  setGateOpen(bear, true);
+  for (let i = 0; i < 200; i++) stepBear(bear, 0, 100, 0.05);
+  assert.equal(bear.home, 'inside');
+  assert.equal(regionAt(bear.x, bear.z), 'inside');
+  assert.ok(bear.z > BOUNDS.cabin.maxZ, 'stops on the plaza side of the cabin');
+  assert.equal(canOccupy(0, (BOUNDS.cabin.minZ + BOUNDS.cabin.maxZ) / 2, true, 'inside'), false);
+  const front = bear.z;
+  for (let i = 0; i < 30; i++) stepBear(bear, 100, 0, 0.05);
+  assert.ok(bear.x > 1.5);
+  assert.ok(bear.z >= front - 0.02);
+  assert.equal(regionAt(0, BOUNDS.inside.maxZ - 0.2), 'inside');
+  assert.equal(regionAt(0, 6.4), 'outside');
+});
+
+test('closing the gate while the bear is in the doorway sends it back outside', () => {
+  const bear = createBear();
+  setGateOpen(bear, true);
+  for (let i = 0; i < 200 && regionAt(bear.x, bear.z) !== 'gate'; i++) stepBear(bear, 0, 100, 0.02);
+  assert.equal(regionAt(bear.x, bear.z), 'gate');
+  assert.equal(bear.home, 'outside');
+  setGateOpen(bear, false);
+  assert.equal(regionAt(bear.x, bear.z), 'outside');
+  for (let i = 0; i < 30; i++) stepBear(bear, 0, 100, 0.05);
+  assert.equal(bear.home, 'outside');
+});
+
+test('R and the reset button restore the audience view', t => {
+  const h = controller(t);
+  h.get('autorot').checked = true;
+  h.get('autorot').dispatch('change');
+  assert.equal(h.seen.sway, true);
+  h.key('KeyR');
+  assert.equal(h.get('autorot').checked, false);
+  assert.equal(h.seen.sway, false);
+  assert.equal(h.seen.resets, 1);
+  h.get('autorot').checked = true;
+  h.get('autorot').dispatch('change');
+  h.get('resetView').dispatch('click');
+  assert.equal(h.get('autorot').checked, false);
+  assert.equal(h.seen.sway, false);
+  assert.equal(h.seen.resets, 2);
+  h.key('KeyR', 'r', 'INPUT');
+  assert.equal(h.seen.resets, 2, 'typing in a field does not reset the camera');
+});
+
+test('mock keyboard walks the bear and the snow slider works while locked', t => {
+  const h = controller(t, ctx => createMockLink(ctx.get('boards')));
+  h.advance(50);
+  assert.equal(h.control.canOperate(), false);
+  h.key('ArrowUp');
+  h.advance(100);
+  assert.deepEqual(h.seen.joy, { x: 0, y: 100 });
+  h.key('KeyE');
+  h.advance(100);
+  assert.equal(h.seen.waves, 1);
+  h.get('snow').value = '40';
+  h.get('snow').dispatch('input');
+  assert.equal(h.seen.snow, 40);
+  h.get('snow').dispatch('change');
+  window.mock.A.tap(MOCK_REGISTERED_UID);
+  assert.equal(h.control.canOperate(), true);
+  window.mock.JAZZ.turnTo(80);
+  h.advance(400);
+  h.advance(100);
+  assert.equal(h.seen.snow, 80);
+  assert.equal(h.sent.filter(message => message.type === 'set' && message.level === 80).length, 0);
 });

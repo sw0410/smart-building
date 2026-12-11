@@ -41,7 +41,7 @@ def run():
         pin_retry_ms=config.ACCESS_PIN_RETRY_MS,
         pin_attempts=config.ACCESS_PIN_ATTEMPTS)
     reader = AccessReader(config, diff=time.ticks_diff)
-    keypad = KeypadReader(config, diff=time.ticks_diff)
+    keypad = KeypadReader(config, diff=time.ticks_diff) if getattr(config, "KEYPAD_ENABLED", True) else None
     router = Router(send_node, usb.send, config.NODE_MODE, config.OFFLINE_MS,
                     config.LINK_INTERVAL_MS, time.ticks_diff, access=access)
     access.tick(time.ticks_ms())
@@ -54,13 +54,16 @@ def run():
             access.set_reader(observation['reader'], now)
             if observation['uid'] is not None:
                 access.on_uid(observation['uid'], now, observation['new_tap'])
-            keys = keypad.poll(time.ticks_ms())
-            now = time.ticks_ms()
-            access.set_keypad(keys['keypad'], now)
-            if keys['cancel']:
-                access.cancel_pin(now)
-            elif keys['key'] is not None:
-                access.on_key(keys['key'], now)
+            if keypad is not None:
+                keys = keypad.poll(time.ticks_ms())
+                now = time.ticks_ms()
+                access.set_keypad(keys['keypad'], now)
+                if keys['cancel']:
+                    access.cancel_pin(now)
+                elif keys['key'] is not None:
+                    access.on_key(keys['key'], now)
+            else:
+                access.note_keypad_disabled(time.ticks_ms())
             access.tick(time.ticks_ms())
             for message in usb.read_messages(config.RX_BYTES_PER_TICK):
                 router.route_command(message, time.ticks_ms())

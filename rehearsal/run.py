@@ -73,7 +73,8 @@ def build_boards(tmp, garden_dial):
             cfg = set_value(cfg, "DIAL_PIN", "26")
         open(os.path.join(d, "config.py"), "w", newline="").write(cfg)
         num = lambda k, default: int(m.group(1)) if (m := re.search(rf"^{k}\s*=\s*(\d+)", cfg, re.M)) else default
-        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None)}
+        info[node] = {"led": num("LED_PIN", 15), "button": num("BUTTON_PIN", 14), "dial": num("DIAL_PIN", None),
+                      "joy_x": num("JOY_X_PIN", None), "joy_y": num("JOY_Y_PIN", None), "joy_sw": num("JOY_SW_PIN", None)}
         dirs[node] = d
     return dirs, info
 
@@ -157,10 +158,16 @@ class Hub:
         hello = json.loads(await reader.readline())
         role = hello["role"]
         self.boards[role] = writer
-        if role in NODES:                      # 버튼·가변저항 현재 상태 알려 주기
+        if role in NODES:                      # 버튼·가변저항·조이스틱 현재 상태 알려 주기
             await self.to_board(role, {"t": "pin", "pin": self.info[role]["button"], "value": self.button[role]})
             if self.info[role]["dial"] is not None:
                 await self.to_board(role, {"t": "adc", "pin": self.info[role]["dial"], "value": int(self.dial[role] * 65535)})
+            for axis in ("joy_x", "joy_y"):
+                pin = self.info[role].get(axis)
+                if pin is not None:
+                    await self.to_board(role, {"t": "adc", "pin": pin, "value": 32768})
+            if self.info[role].get("joy_sw") is not None:
+                await self.to_board(role, {"t": "pin", "pin": self.info[role]["joy_sw"], "value": 1})
         await self.broadcast(self.boards_msg())
         try:
             while line := await reader.readline():

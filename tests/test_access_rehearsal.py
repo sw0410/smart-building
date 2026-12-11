@@ -91,6 +91,7 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
             await send({"kind": "tag", "node": "A", "uid": "A1B2C3D4"})
             granted = await until(lambda m: m.get("type") == "access" and m.get("status") == "unlocked")
             self.assertEqual(granted["uid"], "A1B2C3D4")
+            self.assertEqual(granted["remaining_ms"], 0)
             await command({"type": "set", "node": "JAZZ", "seq": 102, "level": 63})
             done = await until(lambda m: m.get("type") == "state" and m.get("seq") == 102 and m.get("phase") == "done")
             self.assertEqual((done["node"], done["level"]), ("JAZZ", 63))
@@ -105,27 +106,28 @@ class AccessRehearsalTests(unittest.IsolatedAsyncioTestCase):
             await command({"type": "access", "action": "lock"})
             await until(lambda m: m.get("type") == "access" and m.get("reason") == "locked")
 
-            # Feed passive keypad contacts through fake machine.Pin; no USB PIN API.
-            await asyncio.sleep(.6)
+            # Keypad scanning is off. Contacts must not grant or reject a PIN.
+            await asyncio.sleep(.4)
             for key in "1234#":
                 await send({"kind": "key", "key": key})
-                await asyncio.sleep(.3)
-            pin = await until(lambda m: m.get("type") == "access" and m.get("reason") == "pin_granted")
-            self.assertEqual(pin["method"], "pin")
-            self.assertEqual(pin["pin_length"], 0)
-            self.assertNotIn("1234", json.dumps(pin))
+                await asyncio.sleep(.25)
+            deadline = asyncio.get_running_loop().time() + 1.2
+            while (left := deadline - asyncio.get_running_loop().time()) > 0:
+                try:
+                    event = json.loads(await asyncio.wait_for(ws.recv(), left))
+                except asyncio.TimeoutError:
+                    break
+                if event.get("kind") != "line":
+                    continue
+                msg = json.loads(event["line"])
+                self.assertNotIn(msg.get("reason"), ("pin_granted", "pin_invalid", "pin_locked_out", "pin_cleared"))
+            await send({"kind": "tag", "node": "A", "uid": "A1B2C3D4"})
+            await until(lambda m: m.get("type") == "access" and m.get("status") == "unlocked" and m.get("method") == "rfid")
             await command({"type": "set", "node": "GARDEN", "seq": 104, "level": 75})
             done = await until(lambda m: m.get("type") == "state" and m.get("seq") == 104 and m.get("phase") == "done")
             self.assertEqual((done["node"], done["level"]), ("GARDEN", 75))
-            await send({"kind": "key", "key": "*"})
-            await until(lambda m: m.get("type") == "access" and m.get("status") == "locked" and m.get("reason") == "locked")
-
-            await asyncio.sleep(.4)
-            for key in "1111#":
-                await send({"kind": "key", "key": key})
-                await asyncio.sleep(.3)
-            denied_pin = await until(lambda m: m.get("type") == "access" and m.get("reason") == "pin_invalid")
-            self.assertEqual(denied_pin["status"], "locked")
+            await command({"type": "access", "action": "lock"})
+            await until(lambda m: m.get("type") == "access" and m.get("reason") == "locked")
             await command({"type": "set", "node": "GARDEN", "seq": 105, "level": 100})
             await assert_no_target(105, seconds=1)
 

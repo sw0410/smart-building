@@ -18,7 +18,7 @@ export function validAccess(message) {
     (message.pin_length === undefined || (Number.isInteger(message.pin_length) && message.pin_length >= 0 && message.pin_length <= 8)) &&
     (message.attempts_left === undefined || (Number.isInteger(message.attempts_left) && message.attempts_left >= 0 && message.attempts_left <= 3)) &&
     (message.pin_retry_ms === undefined || (Number.isInteger(message.pin_retry_ms) && message.pin_retry_ms >= 0 && message.pin_retry_ms <= 30000)) &&
-    (message.status === 'locked' ? message.remaining_ms === 0 : message.remaining_ms > 0);
+    (message.status === 'locked' ? message.remaining_ms === 0 : message.remaining_ms >= 0);
 }
 
 export function createAccessGate({ send, onChange = () => {}, now = Date.now } = {}) {
@@ -34,7 +34,7 @@ export function createAccessGate({ send, onChange = () => {}, now = Date.now } =
   }
   function snapshot() {
     return { connected, allowed: allowed(), status, reason, reader, uid, clientReason,
-      waitingForLock, remaining_ms: allowed() ? Math.max(0, expiresAt - now()) : 0,
+      waitingForLock, remaining_ms: allowed() ? (expiresAt === Infinity ? 0 : Math.max(0, expiresAt - now())) : 0,
       method, keypad, pin_configured: pinConfigured, pin_length: pinLength,
       attempts_left: attemptsLeft, pin_retry_ms: Math.max(0, retryUntil - now()) };
   }
@@ -73,7 +73,7 @@ export function createAccessGate({ send, onChange = () => {}, now = Date.now } =
       status = message.status;
       if (message.reason !== 'status') reason = message.reason;
       clientReason = '';
-      expiresAt = status === 'unlocked' ? now() + message.remaining_ms : 0;
+      expiresAt = status === 'unlocked' ? (message.remaining_ms === 0 ? Infinity : now() + message.remaining_ms) : 0;
       changed();
       return true;
     },
@@ -84,7 +84,7 @@ export function createAccessGate({ send, onChange = () => {}, now = Date.now } =
       }
       if (connected && !waitingForLock && lastReport !== null && now() - lastReport >= ACCESS_TIMEOUT_MS) {
         requestLock('timeout');
-      } else if (connected && !waitingForLock && status === 'unlocked' && now() >= expiresAt) {
+      } else if (connected && !waitingForLock && status === 'unlocked' && Number.isFinite(expiresAt) && now() >= expiresAt) {
         requestLock('expired');
       } else {
         changed();

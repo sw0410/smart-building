@@ -223,6 +223,22 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.messages[-1]['reason'], 'granted')
         self.assertEqual(self.messages[-1]['remaining_ms'], 298999)
 
+    def test_zero_timeout_never_expires_and_reports_zero_remaining(self):
+        access = AccessController(self.messages.append, (UID,), timeout_ms=0, now_ms=lambda: self.now[0])
+        access.set_reader('ready', 0)
+        access.on_uid(UID, 0)
+        self.assertEqual(access.timeout_ms, 0)
+        self.assertTrue(access.can_control(0))
+        self.assertEqual(self.messages[-1]['status'], 'unlocked')
+        self.assertEqual(self.messages[-1]['remaining_ms'], 0)
+        self.now[0] = 10000000
+        access.tick(10000000)
+        self.assertTrue(access.can_control(10000000))
+        self.assertNotEqual(self.messages[-1]['reason'], 'expired')
+        for bad in (-1, 300001, True, None, 1.5):
+            fallback = AccessController(self.messages.append, timeout_ms=bad)
+            self.assertEqual(fallback.timeout_ms, 300000)
+
     def test_host_can_never_submit_credentials_or_fake_grant(self):
         forged = [ {'type':'access','action':'unlock'},
                    {'type':'access','status':'unlocked'},
@@ -255,6 +271,18 @@ class RoutingAccessTests(unittest.TestCase):
         self.assertTrue(self.router.route_command(self.command, 3))
         self.assertEqual(self.node, [self.command])  # no rejected-command replay
         self.assertFalse(self.router.route_command(dict(self.command, seq=2), 300002))
+
+    def test_joy_and_wave_forward_while_locked(self):
+        joy = dict(type='input', node='JAZZ', event='joy', x=-40, y=15)
+        wave = dict(type='input', node='JAZZ', event='wave')
+        self.assertFalse(self.access.can_control(0))
+        self.assertTrue(self.router.handle_node_message('JAZZ', joy, 0))
+        self.assertTrue(self.router.handle_node_message('JAZZ', wave, 1))
+        self.assertEqual(self.host[-2], joy)
+        self.assertEqual(self.host[-1], wave)
+        self.assertFalse(self.router.online['JAZZ'])
+        self.assertFalse(self.router.handle_node_message('JAZZ', dict(joy, x=101), 2))
+        self.assertFalse(self.router.handle_node_message('GARDEN', wave, 3))
 
     def test_node_tag_and_forged_host_set_cannot_unlock(self):
         self.router.handle_node_message('JAZZ', dict(type='input',node='JAZZ',event='tag',uid=UID), 1)

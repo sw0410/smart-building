@@ -1,12 +1,11 @@
-// 공간 데이터: 구역을 바꾸려면 이 파일만 고친다.
-// floor: 1~2층, 'RF' = 옥상. physical: 실물 보드와 연동되는 구역(JAZZ=B 보드, GARDEN=C 보드)
+// 공간 데이터: 화면 이름만 바꾸고, 프로토콜 구역 ID(JAZZ/GARDEN)는 유지한다.
+// JAZZ = B 보드 트리 조명, GARDEN = C 보드 스트링 라이트·가로등.
+// lock: A의 전체 인증 상태에 맞춰 정원 문을 연다. 재즈바 문은 더 이상 그리지 않는다.
 export const SPACES = [
-  { id: 'JAZZ',   name: '재즈바',    floor: 1,    physical: true, lock: true },   // lock: A의 전체 인증 상태에 맞춰 문을 표시
-  { id: 'CAFE',   name: '카페',      floor: 2,    physical: false },
-  { id: 'GARDEN', name: '옥상 정원', floor: 'RF', physical: true, lock: true },
+  { id: 'JAZZ', name: '트리 조명', floor: 'GD', physical: true },
+  { id: 'GARDEN', name: '울타리·가로등', floor: 'GD', physical: true, lock: true },
 ];
 
-// 가상 구역의 처음 밝기 (실물 구역은 보드가 보고한 값으로 시작)
-export const START = { CAFE: 60 };
+export const START = {};
 
 export const byId = (id) => SPACES.find(s => s.id === id);

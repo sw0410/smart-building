@@ -119,6 +119,18 @@ def main_loop():
                 "value": dial_value
             })
 
+        # 조이스틱은 핀이 설정된 보드만 보낸다. 없으면 빈 목록.
+        for event in io_devices.read_joy_events():
+            message = {
+                "type": "input",
+                "node": config.NODE_ID,
+                "event": event["event"]
+            }
+            if event["event"] == "joy":
+                message["x"] = event["x"]
+                message["y"] = event["y"]
+            transport.send_message(message)
+
         # 상태 보고 주기 결정
         now = time.ticks_ms()
 
