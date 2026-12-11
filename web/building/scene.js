@@ -130,7 +130,7 @@ export function createBuildingScene(container) {
   const eq = [];                                                            // 음악 크기 막대
   for (let i = 0; i < 9; i++) {
     const m = new THREE.MeshStandardMaterial({ color: 0xff4fa3, emissive: new THREE.Color(i % 2 ? 0xff4fa3 : 0x58d6ff), emissiveIntensity: 1.4 });
-    const bar = bx(0.22, 1, 0.08, 0, -6.4 + i * 0.4, Y1 + 1.6, -HALF_D + 0.16, scene, m);
+    const bar = bx(0.22, 1, 0.08, 0, -6.4 + i * 0.4, Y1 + 1.6, -HALF_D + 0.42, scene, m);
     bar.userData.seed = Math.random() * 10;
     eq.push(bar);
   }
@@ -154,6 +154,92 @@ export function createBuildingScene(container) {
   const jazzSign = kit.sign('JAZZ BAR', { w: 3.2, h: 0.7, fg: '#ffe4f2', bg: '#7a1650' });
   jazzSign.position.set(4.4, Y1 + 2.55, -HALF_D + 0.13);
   scene.add(jazzSign);
+
+  // ───── 1층 재즈바 더 꾸미기 ─────
+  const fx = { beams: [], tiles: [], fire: [], candles: [] };
+  const plain = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...opts });
+  function put(geo, material, x, y, z, rot) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+    scene.add(m);
+    return m;
+  }
+  const STAGE_TOP = Y1 + 0.45;
+  // 무대 뒤 벨벳 커튼 (주름)
+  const velvet = plain(0x6e0f1f, { roughness: 0.95 });
+  for (let i = 0; i < 22; i++) {
+    put(new THREE.CylinderGeometry(0.12, 0.12, FH - STAGE_TOP - 0.15, 8), velvet, -6.75 + i * 0.22, STAGE_TOP + (FH - STAGE_TOP - 0.15) / 2, -HALF_D + 0.2);
+  }
+  bx(4.9, 0.28, 0.3, 0xc9a24a, -4.4, FH - 0.2, -HALF_D + 0.22);              // 커튼 위 금색 장식
+  // 드럼
+  put(new THREE.CylinderGeometry(0.36, 0.36, 0.3, 20), plain(0xb3263a), -2.9, STAGE_TOP + 0.36, -3.05, [Math.PI / 2, 0, 0]);
+  put(new THREE.CylinderGeometry(0.3, 0.3, 0.32, 20), plain(0xf2f2f2), -2.9, STAGE_TOP + 0.36, -2.88, [Math.PI / 2, 0, 0]);
+  put(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 16), plain(0xb3263a), -3.45, STAGE_TOP + 0.62, -2.55);
+  put(new THREE.CylinderGeometry(0.17, 0.17, 0.16, 16), plain(0xb3263a), -2.7, STAGE_TOP + 0.85, -3.0);
+  for (const [x, z, h] of [[-2.3, -2.6, 1.05], [-3.75, -2.95, 1.2]]) {
+    cyl(0.02, 0.02, h, 0x9a9a9a, x, STAGE_TOP + h / 2, z);
+    put(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 20), plain(0xe0b84a, { metalness: 0.8, roughness: 0.3 }), x, STAGE_TOP + h, z);
+  }
+  // 콘트라베이스
+  const wood = plain(0x8a4a22);
+  put(new THREE.SphereGeometry(0.34, 16, 12), wood, -6.2, STAGE_TOP + 0.45, -1.5).scale.set(1, 1.15, 0.45);
+  put(new THREE.SphereGeometry(0.27, 16, 12), wood, -6.2, STAGE_TOP + 0.95, -1.5).scale.set(1, 1.1, 0.45);
+  bx(0.08, 1.2, 0.06, 0x2a1508, -6.2, STAGE_TOP + 1.65, -1.5);
+  put(new THREE.TorusGeometry(0.08, 0.025, 6, 12), plain(0x2a1508), -6.2, STAGE_TOP + 2.28, -1.5);
+  // 색소폰 (금색)
+  const brass = plain(0xe8b84a, { metalness: 0.85, roughness: 0.25 });
+  put(new THREE.CylinderGeometry(0.06, 0.09, 0.8, 12), brass, -3.9, STAGE_TOP + 0.75, -1.1, [0, 0, 0.25]);
+  put(new THREE.ConeGeometry(0.16, 0.25, 16, 1, true), brass, -3.78, STAGE_TOP + 0.33, -1.1, [Math.PI, 0, -0.6]);
+  cyl(0.02, 0.02, 0.7, 0x333333, -3.95, STAGE_TOP + 0.35, -1.1);
+  // 무대 조명 빛줄기 (재즈바 밝기만큼 진해진다)
+  for (const x of [-5.6, -4.2, -2.9]) {
+    const beam = put(new THREE.ConeGeometry(0.85, FH - STAGE_TOP - 0.2, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      x, STAGE_TOP + (FH - STAGE_TOP - 0.2) / 2, -2.1);
+    fx.beams.push(beam);
+    cyl(0.12, 0.16, 0.25, 0x1a1a1a, x, FH - 0.2, -2.1);
+  }
+  // 무대 앞 댄스 플로어 (음악에 맞춰 반짝)
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+    const c = [0xff4fa3, 0x58d6ff, 0xffd166, 0x8a5cff][(i + j) % 4];
+    const tile = bx(0.56, 0.03, 0.56, 0, -6.2 + i * 0.6, Y1 + 0.05, -0.2 + j * 0.6, scene,
+      new THREE.MeshStandardMaterial({ color: 0x1a1a24, emissive: new THREE.Color(c), emissiveIntensity: 0, roughness: 0.3 }));
+    tile.userData.seed = i * 1.7 + j * 2.3;
+    fx.tiles.push(tile);
+  }
+  // 바: 스툴, 아래 선반 병, 펜던트 등
+  for (const x of [2.9, 3.8, 4.7, 5.6]) {
+    cyl(0.03, 0.05, 0.75, 0x222222, x, Y1 + 0.38, -1.95);
+    cyl(0.22, 0.2, 0.09, 0xa11d2e, x, Y1 + 0.8, -1.95);
+  }
+  bx(4.6, 0.06, 0.3, 0x3a2418, 4.4, Y1 + 1.25, -HALF_D + 0.25);
+  for (let i = 0; i < 11; i++) {
+    const c = [0x2f7d4f, 0xd8a24a, 0x9fd0ef, 0x8f2d3c, 0xf2e6c8][i % 5];
+    cyl(0.06, 0.07, 0.34 + (i % 3) * 0.06, 0, 2.4 + i * 0.4, Y1 + 1.48, -HALF_D + 0.25, scene, glow('JAZZ', c, 0.12));
+  }
+  for (const x of [3.2, 4.4, 5.6]) {
+    cyl(0.01, 0.01, 0.9, 0x222222, x, FH - 0.45, -2.6);
+    put(new THREE.ConeGeometry(0.22, 0.22, 16, 1, true), plain(0x1d1d22, { side: THREE.DoubleSide }), x, FH - 0.98, -2.6);
+    sph(0.09, 0, x, FH - 1.05, -2.6, scene, glow('JAZZ', 0xffc46e));
+  }
+  // 탁자 위 촛불 (흔들림)
+  for (const [x, z] of [[-0.8, 1.4], [1.6, 0.2], [3.6, 2.2], [-2.8, 2.6]]) {
+    const flame = sph(0.05, 0, x + 0.25, Y1 + 0.95, z + 0.15, scene, glow('JAZZ', 0xffa040));
+    fx.candles.push(flame);
+    cyl(0.04, 0.04, 0.1, 0xf4ead8, x + 0.25, Y1 + 0.88, z + 0.15);
+  }
+  // 왼쪽 벽 포스터, 뒤 벽 리스, 구석 작은 트리
+  const poster = kit.sign('LIVE JAZZ · FRI', { w: 1.8, h: 0.9, fg: '#ffe9b0', bg: '#1c2a4a' });
+  poster.position.set(-HALF_W + 0.12, Y1 + 1.9, 1.4); poster.rotation.y = Math.PI / 2; scene.add(poster);
+  const poster2 = kit.sign('♪ CHRISTMAS NIGHT', { w: 1.8, h: 0.6, fg: '#fff4f4', bg: '#7a1650' });
+  poster2.position.set(-HALF_W + 0.12, Y1 + 1.1, 2.9); poster2.rotation.y = Math.PI / 2; scene.add(poster2);
+  put(new THREE.TorusGeometry(0.38, 0.11, 8, 24), plain(0x2f7a45), 0.6, Y1 + 2.15, -HALF_D + 0.18);
+  sph(0.1, 0xc62a3a, 0.6, Y1 + 1.78, -HALF_D + 0.26);
+  for (let i = 0; i < 6; i++) sph(0.05, 0, 0.6 + Math.cos(i) * 0.38, Y1 + 2.15 + Math.sin(i) * 0.38, -HALF_D + 0.3, scene, glow('JAZZ', [0xff4455, 0xffd54f][i % 2], 0.3));
+  cone(0.45, 0.8, 0x2f7a45, 6.2, Y1 + 0.7, 3.0); cone(0.32, 0.6, 0x37894f, 6.2, Y1 + 1.15, 3.0);
+  sph(0.08, 0, 6.2, Y1 + 1.5, 3.0, scene, glow('JAZZ', 0xffd75e, 0.5));
+  cyl(0.16, 0.13, 0.3, 0xa11d2e, 6.2, Y1 + 0.15, 3.0);
 
   // ───── 2층 거실 ─────
   bx(5.2, 0.03, 3.4, 0x8a5a44, -3.6, Y2 + 0.05, 0.4);                       // 러그
@@ -254,6 +340,99 @@ export function createBuildingScene(container) {
     sph(0.17, 0, x, YR + 1.7, z, scene, glow('GARDEN', 0xffe2a8));
   }
 
+  // ───── 옥상 더 꾸미기 ─────
+  const RT = YR + 0.14;   // 옥상 바닥 윗면
+  // 머리 위 전구 줄 (C 보드 밝기)
+  const poleH = 3.0;
+  const poles = [[-6.6, -3.6], [6.6, -3.6], [-6.6, 3.2], [6.6, 3.2]];
+  for (const [x, z] of poles) { cyl(0.06, 0.07, poleH, 0x2b2f36, x, RT + poleH / 2, z); sph(0.08, 0x2b2f36, x, RT + poleH, z); }
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a2a });
+  for (const [[ax, az], [bx2, bz]] of [[poles[0], poles[3]], [poles[1], poles[2]], [poles[0], poles[1]], [poles[2], poles[3]]]) {
+    const pts = [];
+    const n = 26;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const y = RT + poleH - 0.05 - Math.sin(Math.PI * t) * 0.9;
+      pts.push(new THREE.Vector3(ax + (bx2 - ax) * t, y, az + (bz - az) * t));
+      if (i % 2 === 1) sph(0.075, 0, pts[i].x, y - 0.1, pts[i].z, scene, glow('GARDEN', [0xffd38a, 0xfff0d0, 0xffb870, 0xff8a7a][i % 4]));
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+  }
+  // 트리 아래 선물 상자
+  for (const [dx, dz, w, h, c, rib] of [[0.9, 0.5, 0.45, 0.35, 0xc62a3a, 0xffd54f], [0.3, 1.0, 0.38, 0.3, 0x2f7a45, 0xffffff],
+    [-0.8, 0.8, 0.5, 0.4, 0xffd54f, 0xc62a3a], [1.2, -0.3, 0.32, 0.28, 0x3b6fd8, 0xffffff], [-0.2, 1.2, 0.3, 0.45, 0xffffff, 0xc62a3a]]) {
+    const x = -4.6 + dx, z = -1.8 + dz;
+    bx(w, h, w, c, x, RT + h / 2, z);
+    bx(w + 0.02, h + 0.02, 0.07, rib, x, RT + h / 2, z);
+    bx(0.07, h + 0.02, w + 0.02, rib, x, RT + h / 2, z);
+    sph(0.07, rib, x, RT + h + 0.04, z);
+  }
+  // 눈사람
+  const snowWhite = plain(0xf7fbff, { roughness: 0.9 });
+  const sx = 4.4, sz = 0.6;
+  put(new THREE.SphereGeometry(0.5, 20, 16), snowWhite, sx, RT + 0.45, sz);
+  put(new THREE.SphereGeometry(0.36, 20, 16), snowWhite, sx, RT + 1.12, sz);
+  put(new THREE.SphereGeometry(0.26, 20, 16), snowWhite, sx, RT + 1.6, sz);
+  for (const dx of [-0.09, 0.09]) sph(0.035, 0x111111, sx + dx, RT + 1.66, sz + 0.23);
+  put(new THREE.ConeGeometry(0.05, 0.28, 10), plain(0xff7a1a), sx, RT + 1.6, sz + 0.36, [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 3; i++) sph(0.035, 0x111111, sx, RT + 0.95 + i * 0.14, sz + 0.35);
+  put(new THREE.TorusGeometry(0.27, 0.07, 8, 20), plain(0xc62a3a), sx, RT + 1.38, sz, [Math.PI / 2, 0, 0]);
+  cyl(0.24, 0.24, 0.04, 0x111111, sx, RT + 1.82, sz);
+  cyl(0.17, 0.17, 0.3, 0x111111, sx, RT + 1.98, sz);
+  bx(0.05, 0.05, 0.6, 0x5a3a26, sx + 0.42, RT + 1.15, sz, scene).rotation.z = 0.6;
+  bx(0.05, 0.05, 0.6, 0x5a3a26, sx - 0.42, RT + 1.15, sz, scene).rotation.z = -0.6;
+  // 모닥불과 의자
+  const fpx = 0.9, fpz = -0.4;
+  put(new THREE.TorusGeometry(0.5, 0.14, 8, 18), plain(0x7c7f86), fpx, RT + 0.12, fpz, [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 4; i++) bx(0.7, 0.1, 0.1, 0x5a3a26, fpx, RT + 0.12, fpz).rotation.y = i * Math.PI / 4;
+  for (const [dx, dz, s2] of [[0, 0, 1], [0.12, 0.08, 0.7], [-0.1, -0.05, 0.6]]) {
+    const f = put(new THREE.ConeGeometry(0.2 * s2, 0.6 * s2, 10), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: new THREE.Color(0xff6a1a), emissiveIntensity: 0, transparent: true, opacity: 0.92 }),
+      fpx + dx, RT + 0.3 + 0.3 * s2, fpz + dz);
+    f.userData.seed = Math.random() * 10;
+    fx.fire.push(f);
+  }
+  const fireLight = new THREE.PointLight(0xff8a3a, 0, 6, 1.6);
+  fireLight.position.set(fpx, RT + 0.8, fpz);
+  scene.add(fireLight);
+  for (const a of [0.4, 2.2, 4.0]) {
+    const cx = fpx + Math.cos(a) * 1.35, cz = fpz + Math.sin(a) * 1.35;
+    const chair = new THREE.Group();
+    chair.position.set(cx, RT, cz);
+    chair.rotation.y = -a - Math.PI / 2;
+    const cm = plain(0xd9b27a);
+    for (const [w, h, d, x, y, z] of [[0.6, 0.06, 0.55, 0, 0.35, 0], [0.6, 0.6, 0.06, 0, 0.65, -0.28], [0.06, 0.35, 0.06, -0.26, 0.17, 0.22], [0.06, 0.35, 0.06, 0.26, 0.17, 0.22], [0.06, 0.35, 0.06, -0.26, 0.17, -0.22], [0.06, 0.35, 0.06, 0.26, 0.17, -0.22]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cm); m.position.set(x, y, z); chair.add(m);
+    }
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.4), plain([0xc62a3a, 0x2f7a45, 0x3b6fd8][Math.round(a) % 3]));
+    blanket.position.set(0, 0.39, 0.02); chair.add(blanket);
+    scene.add(chair);
+  }
+  // 빛나는 순록 장식
+  const deer = glow('GARDEN', 0xfff1cf, 0.15);
+  const rx = 5.0, rz = -1.4;
+  bx(0.9, 0.36, 0.3, 0, rx, RT + 0.95, rz, scene, deer);
+  for (const [dx, dz] of [[-0.35, -0.1], [-0.35, 0.1], [0.35, -0.1], [0.35, 0.1]]) cyl(0.04, 0.04, 0.78, 0, rx + dx, RT + 0.39, rz + dz, scene, deer);
+  bx(0.14, 0.45, 0.14, 0, rx + 0.5, RT + 1.3, rz, scene, deer).rotation.z = -0.35;
+  bx(0.32, 0.18, 0.18, 0, rx + 0.7, RT + 1.52, rz, scene, deer);
+  for (const dz of [-0.07, 0.07]) {
+    cyl(0.02, 0.02, 0.4, 0, rx + 0.6, RT + 1.78, rz + dz * 2.5, scene, deer).rotation.x = dz * 6;
+    cyl(0.02, 0.02, 0.2, 0, rx + 0.5, RT + 1.9, rz + dz * 3.5, scene, deer).rotation.z = 0.8;
+  }
+  sph(0.06, 0, rx + 0.88, RT + 1.5, rz, scene, glow('GARDEN', 0xff3344, 0.4));
+  // 입구에서 모닥불까지 돌길 + 지팡이 사탕
+  for (let i = 0; i < 6; i++) put(new THREE.CylinderGeometry(0.26, 0.28, 0.05, 10), plain(0x9aa0a8), 0.6 + Math.sin(i * 0.9) * 0.15, RT + 0.03, 2.4 - i * 0.42);
+  const red = plain(0xd8263a), white = plain(0xffffff);
+  for (const [x, z] of [[-0.3, 2.0], [1.5, 2.0], [-0.3, 1.1], [1.5, 1.1]]) {
+    for (let k = 0; k < 6; k++) put(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), k % 2 ? white : red, x, RT + 0.06 + k * 0.12, z);
+    put(new THREE.TorusGeometry(0.11, 0.05, 8, 12, Math.PI), red, x + (x < 0.6 ? 0.11 : -0.11), RT + 0.72, z);
+  }
+  // 뒤쪽 화단과 눈 덮인 덤불
+  bx(2.6, 0.4, 0.7, 0x7a5236, -1.6, RT + 0.2, -3.25);
+  for (let i = 0; i < 4; i++) {
+    sph(0.3, 0x3f7f4a, -2.55 + i * 0.63, RT + 0.55, -3.25);
+    sph(0.18, 0xf4f8ff, -2.5 + i * 0.63, RT + 0.76, -3.2);
+  }
+
   // ───── 눈 (옥상 위) ─────
   const SNOW_N = 700;
   const snowGeo = new THREE.BufferGeometry();
@@ -300,13 +479,16 @@ export function createBuildingScene(container) {
   let dive = null;              // 옥상으로 들어가는 연출
   const feat = { music: 0, curtain: 0, fan: 0, snow: 0 };
   const shownFeat = { music: 0, curtain: 0, fan: 0 };
-  const camGoal = { target: VIEW.target.clone(), zoom: 1 };
+  const camGoal = { target: VIEW.target.clone(), zoom: 1, offset: VIEW.offset.clone() };
+  const LOW = new THREE.Vector3(17, 3.2, 20);     // 층 안을 들여다보는 낮은 시점 (위층 바닥에 가리지 않게)
   function aim() {
     const z = zones[selected];
     if (closeUp) {
       camGoal.target.copy(z.center);
-      camGoal.zoom = selected === 'JAZZ' ? 1.75 : selected === 'GARDEN' ? 1.9 : 2.1;
+      camGoal.zoom = selected === 'JAZZ' ? 1.8 : selected === 'GARDEN' ? 1.9 : 2.1;
+      camGoal.offset.copy(selected === 'GARDEN' ? VIEW.offset : LOW);
     } else {
+      camGoal.offset.copy(VIEW.offset);
       camGoal.target.set(VIEW.target.x, 0.6 * VIEW.target.y + 0.4 * z.center.y, 0);
       camGoal.zoom = 1;
     }
@@ -316,6 +498,7 @@ export function createBuildingScene(container) {
   let active = true;
   let dragging = false;
   let dragTimer = null;
+  const camPos = new THREE.Vector3();
   const clock = new THREE.Clock();
   (function animate() {
     requestAnimationFrame(animate);
@@ -336,6 +519,21 @@ export function createBuildingScene(container) {
       z.edge.material.color.setHex(z.online ? 0x6fe3ff : 0xff6b7a);
       z.fill.material.opacity = z.sel * 0.07 + (z.busy ? 0.04 * pulse : 0);
     }
+    // 재즈바 꾸밈: 빛줄기, 댄스 플로어, 촛불, 모닥불
+    const jazzOn = zones.JAZZ.shown / 100, beat = shownFeat.music / 100;
+    fx.beams.forEach((b, i) => { b.material.opacity = jazzOn * (0.22 + 0.06 * Math.sin(t * 1.3 + i)); });
+    fx.tiles.forEach((tile) => {
+      const on = Math.max(0, Math.sin(t * 3.2 + tile.userData.seed));
+      tile.material.emissiveIntensity = (0.15 + 1.6 * on * on) * Math.max(jazzOn * 0.6, beat) ;
+    });
+    fx.candles.forEach((c, i) => { c.scale.y = 1 + 0.25 * Math.sin(t * 9 + i * 2); });
+    const roofOn = zones.GARDEN.shown / 100;
+    fx.fire.forEach((f) => {
+      const k = 0.75 + 0.25 * Math.sin(t * 11 + f.userData.seed) + 0.1 * Math.sin(t * 23 + f.userData.seed * 2);
+      f.material.emissiveIntensity = (0.4 + roofOn * 2.6) * k;
+      f.scale.y = 0.9 + 0.2 * k;
+    });
+    fireLight.intensity = (1 + roofOn * 9) * (0.85 + 0.15 * Math.sin(t * 13));
     // 재즈바 음악 막대
     shownFeat.music += (feat.music - shownFeat.music) * 0.15;
     const jazzLv = zones.JAZZ.shown / 100;
@@ -373,6 +571,7 @@ export function createBuildingScene(container) {
       if (k >= 1) { const cb = dive.cb; dive = null; cb?.(); }
     } else if (!dragging) {
       controls.target.lerp(camGoal.target, 0.06);
+      camera.position.lerp(camPos.copy(controls.target).add(camGoal.offset), 0.06);
       camera.zoom += (camGoal.zoom - camera.zoom) * 0.06;
       camera.updateProjectionMatrix();
     }
@@ -380,7 +579,7 @@ export function createBuildingScene(container) {
     renderer.render(scene, camera);
   })();
   controls.addEventListener('start', () => { dragging = true; clearTimeout(dragTimer); });
-  controls.addEventListener('end', () => { dragTimer = setTimeout(() => { dragging = false; }, 2500); });
+  controls.addEventListener('end', () => { dragTimer = setTimeout(() => { dragging = false; }, 6000); });
 
   const ray = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
