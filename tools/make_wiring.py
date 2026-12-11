@@ -374,6 +374,15 @@ def board_A(file):
          'A ↔ B: 1·2·3번 핀 · A ↔ C: 6·7·8번 핀', s, steps, table, file)
 
 
+def right_top_guide(svg, used_rows):
+    """오른쪽 위 핀을 USB 쪽부터 센 번호로 안내. 안 쓰는 구멍에는 X 표시."""
+    for r in range(1, 6):
+        if r in used_rows:
+            continue
+        x, y = X('j'), Y(r)
+        svg.add(f'<path d="M{x - 6},{y - 6} L{x + 6},{y + 6} M{x + 6},{y - 6} L{x - 6},{y + 6}" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>')
+
+
 def board_C_final(file):
     """C 보드 최종본: LED 없이 버튼만. 왼쪽 레일은 쓰지 않는다."""
     s = Svg()
@@ -389,7 +398,10 @@ def board_C_final(file):
         out_label(s, row, idx, txt, color)
     s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
     x = RAIL['R+'] + 24
-    s.text(x, Y(3) + 5, '← ① GND 38 → 파란 − 줄', 13.5, '#1f2937', 'start', 800)
+    right_top_guide(s, [3])
+    s.text(x, Y(1) + 15, '← 1·2번째 핀: 비움 (5V)', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(3) + 5, '← ① 3번째 핀 (GND 38) → 파란 − 줄', 13.5, '#1f2937', 'start', 800)
+    s.text(x, Y(4) + 12, '   4·5번째 핀: 비움', 13, '#dc2626', 'start', 700)
     s.text(x, Y(12), '파란 선 바로 옆 안쪽 줄 = −', 13.5, '#2563eb', 'start', 800)
     s.text(x, Y(12) + 20, '바깥 빨간 줄(+)은 안 씀', 13, '#dc2626', 'start', 700)
     s.text(x, Y(29) + 5, '← ③ 버튼 → 파란 − 줄', 13.5, '#1f2937', 'start', 800)
@@ -484,8 +496,12 @@ def board_B_final(file):
         out_label(s, row, idx, txt, color)
     s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
     x = RAIL['R+'] + 24
-    s.text(x, Y(3) + 5, '← GND 38 → 파란 − 줄', 13, '#1f2937', 'start', 800)
-    s.text(x, Y(5) + 5, '← 3V3 36 → 빨간 + 줄 (5V 아님!)', 13, '#dc2626', 'start', 800)
+    right_top_guide(s, [3, 5])
+    s.text(x, Y(1) + 15, '← 1·2번째 핀: 비움 (5V)', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(3) + 5, '← 3번째 핀 (GND 38) → 파란 − 줄', 13, '#1f2937', 'start', 800)
+    s.text(x, Y(4) + 5, '← 4번째 핀: 비움', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(5) + 5, '← 5번째 핀 (3V3 36) → 빨간 + 줄', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(6) + 12, '   (USB 쪽부터 핀을 세기)', 12, '#57534e', 'start', 700)
     s.text(x + 76, Y(14), '안쪽(파란 선 옆) = −', 13, '#2563eb', 'start', 800)
     s.text(x + 76, Y(14) + 20, '바깥(빨간 선 옆) = +', 13, '#dc2626', 'start', 800)
     s.text(BX - 14, Y(56), '왼쪽 레일: 아무것도 안 꽂음', 13.5, '#78716c', 'end', 800)
