@@ -458,6 +458,7 @@ def joy_upright(svg, col, first_row):
 def board_B_final(file):
     """B 보드 최종본: LED 없이 버튼 · 가변저항 · 조이스틱. 왼쪽 레일은 쓰지 않는다."""
     s = Svg()
+    C_VRX, C_VRY, C_SW = '#0891b2', '#ea580c', '#2563eb'   # 조이스틱 신호선 3개는 색을 다르게
     used = [1, 2, 3, 19, 21, 31, 32, 33, 34, 36, 38]
     breadboard(s, used); pico(s, 'B 보드', used)
     wire(s, hole('j', 5), (RAIL['R+'], Y(5)), COLOR['pwr'])            # ① 3V3 36 → + 레일
@@ -480,7 +481,7 @@ def board_B_final(file):
     jx0 = X('f')
     joy_upright(s, 'f', JR)
     jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(JR))), ('+5V', COLOR['pwr'], (RAIL['R+'], Y(JR + 1))),
-             ('VRx', COLOR['joy'], hole('i', 9)), ('VRy', COLOR['joy'], hole('i', 7)), ('SW', COLOR['joy'], hole('i', 20))]
+             ('VRx', C_VRX, hole('i', 9)), ('VRy', C_VRY, hole('i', 7)), ('SW', C_SW, hole('i', 20))]
     for i, (name, color, dest) in enumerate(jpins):
         row = JR + i
         s.add(f'<circle cx="{jx0}" cy="{Y(row)}" r="5" fill="#fbbf24" stroke="#000"/>')
@@ -502,11 +503,11 @@ def board_B_final(file):
     s.text(x, Y(4) + 5, '← 4번째 핀: 비움', 13, '#dc2626', 'start', 800)
     s.text(x, Y(5) + 5, '← 5번째 핀 (3V3 36) → 빨간 + 줄', 13, '#dc2626', 'start', 800)
     s.text(x, Y(1) - 14, 'USB 쪽부터 센 오른쪽 핀 번호', 12, '#57534e', 'start', 800)
-    for row, txt, color in ((7, '← 7번째 GP28 ← 조이스틱 VRy', COLOR['joy']),
+    for row, txt, color in ((7, '← 7번째 GP28 ← 조이스틱 VRy (주황)', C_VRY),
                             (8, '← 8번째 AGND ← 가변저항 끝', COLOR['gnd']),
-                            (9, '← 9번째 GP27 ← 조이스틱 VRx', COLOR['joy']),
+                            (9, '← 9번째 GP27 ← 조이스틱 VRx (청록)', C_VRX),
                             (10, '← 10번째 GP26 ← 가변저항 가운데', COLOR['pot']),
-                            (20, '← 20번째(맨 아래) GP16 ← SW', COLOR['joy'])):
+                            (20, '← 20번째 GP16 ← SW (파랑)', C_SW)):
         lx = x + 76
         s.add(f'<line x1="{X("j") + 8}" y1="{Y(row)}" x2="{lx - 6}" y2="{Y(row)}" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 3"/>')
         s.text(lx, Y(row) + 5, txt, 12.5, color, 'start', 800)
@@ -522,9 +523,9 @@ def board_B_final(file):
         (COLOR['gnd'], '가변저항 다른 끝', 'AGND (33)', '40줄'),
         (COLOR['gnd'], '조이스틱 GND', '− 레일', '47줄'),
         (COLOR['pwr'], '조이스틱 +5V', '+ 레일 (3V3)', '48줄'),
-        (COLOR['joy'], '조이스틱 VRx', 'GP27 (32)', '49줄'),
-        (COLOR['joy'], '조이스틱 VRy', 'GP28 (34)', '50줄'),
-        (COLOR['joy'], '조이스틱 SW', 'GP16 (21)', '51줄'),
+        (C_VRX, '조이스틱 VRx', 'GP27 (32) · 9번째', '49줄'),
+        (C_VRY, '조이스틱 VRy', 'GP28 (34) · 7번째', '50줄'),
+        (C_SW, '조이스틱 SW', 'GP16 (21) · 20번째', '51줄'),
         (COLOR['uart_tx'], 'A로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
     ]
     steps = ['C와 같아요: Pico 1~20줄, A로 3선, 버튼(19줄 → 27줄, 29줄 → − 레일)',
