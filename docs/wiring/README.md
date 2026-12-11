@@ -7,7 +7,8 @@
 |---|---|---|
 | A | ![A](A-roomy.png) | RC522 카드 리더 (40~47줄에 꽂아 세움), B·C 통신선 |
 | B | ![B](B-roomy.png) | 버튼 · LED · 가변저항 · 조이스틱 (54~58줄에 꽂아 세움) |
-| C | ![C](C-roomy.png) | 버튼 · LED ([LED 부분 확대](C-led-zoom.png)) |
+| C 최종 (버튼만) | ![C 최종](C-final.png) | 버튼 + A 통신 3선, LED 없음 ([버튼 확대](C-button-zoom.png)) |
+| C (LED 포함) | ![C](C-roomy.png) | 버튼 · LED ([LED 부분 확대](C-led-zoom.png)) |
 
 ## 공통 규칙
 - 꽂을 때 **A·B·C USB 모두 뽑기**

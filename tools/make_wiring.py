@@ -371,7 +371,47 @@ def board_A(file):
          'A ↔ B: 1·2·3번 핀 · A ↔ C: 6·7·8번 핀', s, steps, table, file)
 
 
+def board_C_final(file):
+    """C 보드 최종본: LED 없이 버튼만. 왼쪽 레일은 쓰지 않는다."""
+    s = Svg()
+    used = [1, 2, 3, 19]
+    breadboard(s, used + [38]); pico(s, 'C 보드', used + [38])
+    button(s, 27, 29)
+    wire(s, hole('b', 19), hole('b', 27), COLOR['btn'], bend=-30)      # GP14 → 버튼 왼쪽 위 다리 줄
+    wire(s, hole('j', 3), (RAIL['R-'], Y(3)), COLOR['gnd'])             # GND 38 → 오른쪽 − 레일
+    wire(s, hole('j', 29), (RAIL['R-'], Y(29)), COLOR['gnd'])           # 버튼 오른쪽 아래 다리 줄 → − 레일
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → A GP5 (7)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← A GP4 (6)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — A GND (8)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
+    x = RAIL['R+'] + 24
+    s.text(x, Y(3) + 5, '← ① GND 38 → 파란 − 줄', 13.5, '#1f2937', 'start', 800)
+    s.text(x, Y(12), '파란 선 바로 옆 안쪽 줄 = −', 13.5, '#2563eb', 'start', 800)
+    s.text(x, Y(12) + 20, '바깥 빨간 줄(+)은 안 씀', 13, '#dc2626', 'start', 700)
+    s.text(x, Y(29) + 5, '← ③ 버튼 → 파란 − 줄', 13.5, '#1f2937', 'start', 800)
+    s.text(BX - 14, Y(19) + 5, '② GP14 →', 13.5, '#16a34a', 'end', 800)
+    s.text(BX - 14, Y(27) + 5, '버튼 왼쪽 위 다리 줄', 13, '#16a34a', 'end', 700)
+    s.text(BX - 14, Y(36), '왼쪽 레일: 아무것도 안 꽂음', 13.5, '#78716c', 'end', 800)
+    table = [
+        (COLOR['btn'], '② 버튼 신호', 'GP14 (19, 왼쪽 아래 두 번째)', '19줄 → 27줄'),
+        (COLOR['gnd'], '① GND', 'GND 38 (오른쪽 위 세 번째)', '3줄 → − 레일'),
+        (COLOR['gnd'], '③ 버튼 GND', '버튼 오른쪽 아래 다리', '29줄 → − 레일'),
+        (COLOR['uart_tx'], 'C GP0 (1)', '→ A GP5 (7)', 'C → A'),
+        (COLOR['uart_rx'], 'C GP1 (2)', '← A GP4 (6)', 'A → C'),
+        (COLOR['gnd'], 'C GND (3)', '— A GND (8)', '공통'),
+    ]
+    steps = ['선은 <b>A로 가는 3개 + 버튼용 3개</b>, 이게 전부예요',
+             '① Pico <b>오른쪽 위에서 세 번째 핀(GND 38)</b> 옆 → 오른쪽 <b>파란 선 바로 옆 줄(−)</b>',
+             '② Pico <b>왼쪽 아래에서 두 번째 핀(GP14)</b> 옆 → 버튼 <b>왼쪽 위 다리</b> 줄',
+             '③ 버튼 <b>오른쪽 아래 다리</b> 줄 → ①과 <b>같은 파란 − 줄</b> (30줄보다 위)',
+             '버튼은 가운데 홈을 걸쳐서. ②와 ③은 <b>대각선</b> 다리',
+             'LED · 저항 · 왼쪽 레일 선은 <b>모두 빼기</b>. 5V(오른쪽 맨 위 핀)에는 아무것도 안 꽂기']
+    page('C 보드 최종 배선 — 버튼만 (LED 없음)',
+         '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
-    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html')
+    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html'); board_C_final(out + '/C-final.html')
     print('ok')
