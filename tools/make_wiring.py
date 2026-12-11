@@ -501,9 +501,17 @@ def board_B_final(file):
     s.text(x, Y(3) + 5, '← 3번째 핀 (GND 38) → 파란 − 줄', 13, '#1f2937', 'start', 800)
     s.text(x, Y(4) + 5, '← 4번째 핀: 비움', 13, '#dc2626', 'start', 800)
     s.text(x, Y(5) + 5, '← 5번째 핀 (3V3 36) → 빨간 + 줄', 13, '#dc2626', 'start', 800)
-    s.text(x, Y(6) + 12, '   (USB 쪽부터 핀을 세기)', 12, '#57534e', 'start', 700)
-    s.text(x + 76, Y(14), '안쪽(파란 선 옆) = −', 13, '#2563eb', 'start', 800)
-    s.text(x + 76, Y(14) + 20, '바깥(빨간 선 옆) = +', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(1) - 14, 'USB 쪽부터 센 오른쪽 핀 번호', 12, '#57534e', 'start', 800)
+    for row, txt, color in ((7, '← 7번째 GP28 ← 조이스틱 VRy', COLOR['joy']),
+                            (8, '← 8번째 AGND ← 가변저항 끝', COLOR['gnd']),
+                            (9, '← 9번째 GP27 ← 조이스틱 VRx', COLOR['joy']),
+                            (10, '← 10번째 GP26 ← 가변저항 가운데', COLOR['pot']),
+                            (20, '← 20번째(맨 아래) GP16 ← SW', COLOR['joy'])):
+        lx = x + 76
+        s.add(f'<line x1="{X("j") + 8}" y1="{Y(row)}" x2="{lx - 6}" y2="{Y(row)}" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 3"/>')
+        s.text(lx, Y(row) + 5, txt, 12.5, color, 'start', 800)
+    s.text(x + 76, Y(15), '안쪽(파란 선 옆) = −', 13, '#2563eb', 'start', 800)
+    s.text(x + 76, Y(15) + 20, '바깥(빨간 선 옆) = +', 13, '#dc2626', 'start', 800)
     s.text(BX - 14, Y(56), '왼쪽 레일: 아무것도 안 꽂음', 13.5, '#78716c', 'end', 800)
     table = [
         (COLOR['pwr'], '3V3 → + 레일', '3V3 (36, 오른쪽 위 다섯 번째)', '5줄'),
