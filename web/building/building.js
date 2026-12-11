@@ -251,5 +251,5 @@ export function createBuildingMode({ container, control, garden, audio, stage })
 
   setMode('building');
   select('JAZZ');
-  return { setMode, enterGarden, backToBuilding, mode: () => mode, select };
+  return { setMode, enterGarden, backToBuilding, mode: () => mode, select, stats: () => view.stats() };
 }

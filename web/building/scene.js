@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createPrimitives } from '../garden/primitives.js';
+import { addSky } from '../garden/sky.js';
 
 const FH = 3.4;               // 층 높이
 const SLAB = 0.3;
@@ -17,6 +18,44 @@ export const ZONES = {
 };
 
 const VIEW = { frustum: 16.5, target: new THREE.Vector3(-1.2, 4.9, 0), offset: new THREE.Vector3(15, 8.5, 21) };
+
+// 움직이지 않는 물체를 재질별로 하나로 합친다. 노트북 내장 그래픽에서도 부드럽게 돌도록.
+function mergeStatic(root, skip) {
+  root.updateMatrixWorld(true);
+  const groups = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.index || !o.geometry.attributes.normal) return;
+    for (let a = o; a; a = a.parent) if (skip.has(a)) return;
+    if (!groups.has(o.material.uuid)) groups.set(o.material.uuid, { mat: o.material, list: [] });
+    groups.get(o.material.uuid).list.push(o);
+  });
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const { mat, list } of groups.values()) {
+    if (list.length < 2) continue;
+    let vc = 0, ic = 0;
+    for (const m of list) { vc += m.geometry.attributes.position.count; ic += m.geometry.index.count; }
+    const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), idx = new Uint32Array(ic);
+    let vo = 0, io = 0;
+    for (const m of list) {
+      const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index;
+      nm.getNormalMatrix(m.matrixWorld);
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+        pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
+        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z;
+      }
+      for (let i = 0; i < I.count; i++) idx[io + i] = I.getX(i) + vo;
+      vo += P.count; io += I.count;
+      m.parent.remove(m);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    root.add(new THREE.Mesh(geo, mat));
+  }
+}
 
 export function createBuildingScene(container) {
   const sizeOf = () => {
@@ -40,9 +79,8 @@ export function createBuildingScene(container) {
   }
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a1222);
-  scene.fog = new THREE.Fog(0x0a1222, 40, 90);
   const kit = createPrimitives(scene);
+  addSky(scene, kit);            // 정원과 같은 밤하늘·달·별·먼 언덕
   const { bx, cyl, sph, cone, mat } = kit;
 
   // ───── 카메라 ─────
@@ -58,19 +96,120 @@ export function createBuildingScene(container) {
   controls.update();
 
   // ───── 빛 ─────
-  scene.add(new THREE.HemisphereLight(0xa9c2ff, 0x101828, 0.75));
+  scene.add(new THREE.HemisphereLight(0xd8d2ec, 0x3a3040, 0.85));
   const moon = new THREE.DirectionalLight(0xc8d8ff, 0.7);
   moon.position.set(-10, 20, 14);
   scene.add(moon);
 
-  // ───── 땅: 관제 화면 느낌의 격자 ─────
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: 0x0c1526, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  const grid = new THREE.GridHelper(80, 40, 0x24476e, 0x15263f);
-  grid.position.y = 0.01;
-  scene.add(grid);
-  bx(HALF_W * 2 + 3, 0.06, HALF_D * 2 + 3, 0x1a2740, 0, 0.03, 0.6);    // 건물 앞마당
+  // ───── 건물 밖: 눈 덮인 정원 ─────
+  const outdoor = { snow: null };
+  {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0x857d92, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(24, 20), new THREE.MeshStandardMaterial({ color: 0xa49cb2, roughness: 1 }));
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(0, 0.01, 1);
+    scene.add(lawn);
+    bx(HALF_W * 2 + 1.2, 0.06, 1.6, 0x6a6474, 0, 0.03, HALF_D + 1.0);              // 건물 앞 돌바닥
+    for (let i = 0; i < 9; i++) {                                                     // 정문 돌길
+      for (const dx of [-0.45, 0.45]) {
+        cyl(0.4, 0.42, 0.06, 0x77707f, -2 + dx + (i % 2 ? 0.12 : -0.12), 0.04, HALF_D + 2.2 + i * 0.75);
+      }
+    }
+    // 울타리 (앞쪽 가운데는 문)
+    const fenceMat = mat(0xece4d4);
+    const capGlow = new THREE.MeshStandardMaterial({ color: 0xffe0a8, emissive: new THREE.Color(0xffc870), emissiveIntensity: 1.4 });
+    const FX = 12, FZ0 = -9, FZ1 = 11;
+    const fenceRun = (ax, az, bx2, bz, gap) => {
+      const len = Math.hypot(bx2 - ax, bz - az), n = Math.round(len / 1.2);
+      for (let i = 0; i <= n; i++) {
+        const x = ax + (bx2 - ax) * i / n, z = az + (bz - az) * i / n;
+        if (gap && gap(x, z)) continue;
+        bx(0.14, 0.8, 0.14, 0, x, 0.4, z, scene, fenceMat);
+        if (i % 2 === 0) sph(0.07, 0, x, 0.86, z, scene, capGlow);
+        if (i < n && !(gap && gap(x + (bx2 - ax) / n, z + (bz - az) / n))) {
+          const mx = x + (bx2 - ax) / n / 2, mz = z + (bz - az) / n / 2;
+          const rail = bx(Math.abs(bx2 - ax) / n + 0.05 || 0.06, 0.07, Math.abs(bz - az) / n + 0.05 || 0.06, 0, mx, 0.55, mz, scene, fenceMat);
+          bx(rail.geometry.parameters.width, 0.07, rail.geometry.parameters.depth, 0, mx, 0.28, mz, scene, fenceMat);
+        }
+      }
+    };
+    fenceRun(-FX, FZ0, FX, FZ0);
+    fenceRun(-FX, FZ0, -FX, FZ1);
+    fenceRun(FX, FZ0, FX, FZ1);
+    fenceRun(-FX, FZ1, FX, FZ1, (x) => x > -3.4 && x < -0.6);
+    const gate = kit.sign('MIYUNG · SOYUNG', { w: 3.0, h: 0.5, fg: '#fff4d6', bg: '#2f5d43' });
+    gate.position.set(-2, 1.35, FZ1); scene.add(gate);
+    for (const dx of [-1.45, 1.45]) cyl(0.08, 0.08, 1.6, 0x5a3a26, -2 + dx, 0.8, FZ1);
+    // 소나무 (눈 모자)
+    const snowCap = mat(0xf4f7fc);
+    const groundPine = (x, z, sc = 1, lit = false) => {
+      cyl(0.14 * sc, 0.18 * sc, 0.6 * sc, 0x5a3a26, x, 0.3 * sc, z);
+      const tiers = [[1.25, 1.5, 1.2], [0.95, 1.2, 1.95], [0.62, 1.0, 2.6]];
+      for (const [rad, h, y] of tiers) {
+        cone(rad * sc, h * sc, 0x2c6b40, x, y * sc, z, scene, kit.flat(0x2c6b40));
+        cone(rad * 0.55 * sc, h * 0.35 * sc, 0, x, (y + h * 0.33) * sc, z, scene, snowCap);
+      }
+      if (lit) for (let i = 0; i < 10; i++) {
+        const a = i * 1.9, y = (1.0 + (i % 5) * 0.35) * sc, rr = (1.1 - (i % 5) * 0.17) * sc;
+        sph(0.07 * sc, 0, x + Math.cos(a) * rr, y, z + Math.sin(a) * rr, scene,
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color([0xff4455, 0xffd54f, 0x66d18a, 0x7cc4ff][i % 4]), emissiveIntensity: 1.6 }));
+      }
+    };
+    for (const [x, z, sc] of [[-10, -7.4, 1.5], [-7, -7.8, 1.25], [-4, -7.2, 1.6], [-1, -7.9, 1.3], [2.2, -7.3, 1.55], [5.2, -7.8, 1.2],
+      [8.2, -7.2, 1.45], [10.6, -6.2, 1.2], [-10.6, -4, 1.3], [-10.4, -0.6, 1.1], [-10.6, 3, 1.35], [10.5, -3.2, 1.0],
+      [-9.8, 9.6, 0.9], [9.6, 9.8, 0.8], [10.4, 6.4, 0.9]]) groundPine(x, z, sc);
+    groundPine(-8.6, 6.4, 1.35, true);                                                // 불 켜진 마당 트리
+    // 눈 덮인 덤불 (건물 둘레)
+    for (const [x, z] of [[-7.9, -3], [-7.9, -1], [-7.9, 1], [-7.9, 3], [-5, -4.9], [-2, -4.9], [1, -4.9], [4, -4.9], [7.9, -2.5], [7.9, 0.5]]) {
+      sph(0.48, 0x3f7f4a, x, 0.32, z);
+      sph(0.3, 0xf4f8ff, x + 0.05, 0.62, z);
+    }
+    // 길가 낮은 등 (건물을 가리지 않게) + 마당 끝 가로등
+    const lampGlow = new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: new THREE.Color(0xffd890), emissiveIntensity: 2 });
+    for (let i = 0; i < 4; i++) for (const x of [-3.2, -0.8]) {
+      const z = HALF_D + 2.4 + i * 1.6;
+      cyl(0.09, 0.11, 0.5, 0x2b2f36, x, 0.25, z);
+      cyl(0.1, 0.1, 0.12, 0, x, 0.56, z, scene, lampGlow);
+    }
+    for (const [x, z] of [[-11, 10], [11, -8], [-11, -8]]) {
+      cyl(0.06, 0.08, 2.4, 0x2b2f36, x, 1.2, z);
+      sph(0.2, 0, x, 2.5, z, scene, lampGlow);
+    }
+    for (const [x, z] of [[-2, 7.8], [6.5, 6.5]]) {
+      const lamp = new THREE.PointLight(0xffd8a0, 7, 9, 1.4);
+      lamp.position.set(x, 2.4, z); scene.add(lamp);
+    }
+    // 얼어붙은 연못과 벤치
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(2.1, 32), new THREE.MeshStandardMaterial({ color: 0xb8d8ee, roughness: 0.15, metalness: 0.1, emissive: new THREE.Color(0x3a5a7a), emissiveIntensity: 0.25 }));
+    pond.rotation.x = -Math.PI / 2; pond.position.set(5.6, 0.03, 8.2); pond.scale.set(1.3, 1, 1); scene.add(pond);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.12, 6, 32), mat(0x8a8494));
+    rim.rotation.x = Math.PI / 2; rim.position.set(5.6, 0.05, 8.2); rim.scale.set(1.3, 1, 1); scene.add(rim);
+    for (const [x, z, ry] of [[1.6, 8.6, 0], [-6.2, 8.2, 0.4]]) {
+      const bench = new THREE.Group();
+      const wood = mat(0x7a5236);
+      for (const [w, h, d, y, zz] of [[1.8, 0.1, 0.5, 0.48, 0], [1.8, 0.45, 0.08, 0.75, -0.22]]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(0, y, zz); bench.add(m);
+      }
+      for (const dx of [-0.75, 0.75]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.45), mat(0x2b2f36)); leg.position.set(dx, 0.22, 0); bench.add(leg); }
+      const snowTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.45), mat(0xf4f8ff)); snowTop.position.set(0, 0.56, 0); bench.add(snowTop);
+      bench.position.set(x, 0, z); bench.rotation.y = ry; scene.add(bench);
+    }
+    // 마당에 내리는 눈 (B 가변저항 '눈'과 같은 값)
+    const N = 900;
+    const g = new THREE.BufferGeometry();
+    const p = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      p[i * 3] = (Math.random() * 2 - 1) * 16;
+      p[i * 3 + 1] = Math.random() * 14;
+      p[i * 3 + 2] = (Math.random() * 2 - 1) * 12;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setDrawRange(0, 0);
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false })));
+    outdoor.snow = { g, p, N };
+  }
 
   // ───── 뼈대: 바닥판, 뒤·왼쪽 벽, 기둥, 유리 ─────
   const concrete = mat(0xc9cfd8);
@@ -116,10 +255,14 @@ export function createBuildingScene(container) {
 
   // ───── 1층 재즈바 ─────
   const glowMats = { JAZZ: [], LIVING: [], KITCHEN: [], GARDEN: [] };
-  const glow = (id, color, base = 0) => {
+  const glowCache = new Map();
+  const glow = (id, color, base = 0) => {          // 같은 구역·색은 재질 하나를 같이 쓴다 (그리는 횟수 절약)
+    const key = `${id}:${color}:${base}`;
+    if (glowCache.has(key)) return glowCache.get(key);
     const m = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(color), emissiveIntensity: base, roughness: 0.4 });
     m.userData.base = base;
     glowMats[id].push(m);
+    glowCache.set(key, m);
     return m;
   };
   bx(4.6, 0.45, 3.2, 0x3a2418, -4.4, Y1 + 0.22, -2.3);                     // 무대
@@ -495,6 +638,9 @@ export function createBuildingScene(container) {
   }
   aim();
 
+  mergeStatic(scene, new Set([...eq, curtainL, curtainR, fan, ...fx.candles, ...fx.fire, ...fx.tiles, ...fx.beams,
+    ...picks, ...Object.values(zones).map(z => z.fill)]));
+
   let active = true;
   let dragging = false;
   let dragTimer = null;
@@ -561,6 +707,14 @@ export function createBuildingScene(container) {
       if (pos[i * 3 + 1] < YR + 0.15) pos[i * 3 + 1] = YR + 6;
     }
     snowGeo.attributes.position.needsUpdate = n > 0;
+    const os = outdoor.snow, on = Math.round(os.N * feat.snow / 100);
+    os.g.setDrawRange(0, on);
+    for (let i = 0; i < on; i++) {
+      os.p[i * 3 + 1] -= dt * (1 + (i % 5) * 0.15);
+      os.p[i * 3] += Math.sin(t * 0.7 + i) * dt * 0.2;
+      if (os.p[i * 3 + 1] < 0.05) os.p[i * 3 + 1] = 14;
+    }
+    os.g.attributes.position.needsUpdate = on > 0;
     // 카메라
     if (dive) {
       const k = Math.min(1, (performance.now() - dive.at) / 1100);   // 프레임이 느려도 1.1초면 끝난다
@@ -603,6 +757,7 @@ export function createBuildingScene(container) {
     select(id) { if (zones[id]) { selected = id; aim(); } },
     setCloseUp(on) { closeUp = !!on; aim(); },
     isCloseUp: () => closeUp,
+    stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),   // 시험용
     setFeature(name, v) { if (name in feat) feat[name] = Math.max(0, Math.min(100, v)); },
     diveToRoof(cb) {
       dive = { at: performance.now(), from: controls.target.clone(), zoom0: camera.zoom, cb };
