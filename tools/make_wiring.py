@@ -167,9 +167,9 @@ def split_bridge(svg, key):
     for pt in (a, b):
         svg.add(f'<circle cx="{pt[0]}" cy="{pt[1]}" r="4" fill="{color}" stroke="#fff" stroke-width="1.5"/>')
 
-def split_note(svg):
+def split_note(svg, dx=0, text='← 레일이 여기서 끊김: 짧은 선으로 위·아래 잇기'):
     mid = (Y(SPLIT) + Y(SPLIT + 1)) / 2
-    svg.text(RAIL['R+'] + 24, mid + 5, '← 레일이 여기서 끊김: 짧은 선으로 위·아래 잇기', 12.5, '#b91c1c', 'start', 700)
+    svg.text(RAIL['R+'] + 24 + dx, mid + 5, text, 12.5, '#b91c1c', 'start', 700)
 
 def routed(svg, pts, color, width=4):
     d = 'M' + ' L'.join(f'{x},{y}' for x, y in pts)
@@ -411,7 +411,73 @@ def board_C_final(file):
          '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
 
 
+def board_B_final(file):
+    """B 보드 최종본: LED 없이 버튼 · 가변저항 · 조이스틱. 왼쪽 레일은 쓰지 않는다."""
+    s = Svg()
+    used = [1, 2, 3, 19, 21, 31, 32, 33, 34, 36, 38]
+    breadboard(s, used); pico(s, 'B 보드', used)
+    wire(s, hole('j', 5), (RAIL['R+'], Y(5)), COLOR['pwr'])            # ① 3V3 36 → + 레일
+    wire(s, hole('j', 3), (RAIL['R-'], Y(3)), COLOR['gnd'])            # ② GND 38 → − 레일
+    button(s, 27, 29)
+    wire(s, hole('b', 19), hole('b', 27), COLOR['btn'], bend=-30)
+    wire(s, hole('j', 29), (RAIL['R-'], Y(29)), COLOR['gnd'])
+    pot(s, 'f', [45, 47, 49])
+    wire(s, hole('j', 45), (RAIL['R+'], Y(45)), COLOR['pwr'])
+    split_bridge(s, 'R+'); split_bridge(s, 'R-'); split_note(s, 76, '← 30줄 레일 끊김: 짧은 선 2개로 잇기')
+    wire(s, hole('h', 47), hole('i', 10), COLOR['pot'], bend=70)
+    wire(s, hole('h', 49), hole('j', 8), COLOR['gnd'], bend=96, width=4)
+    JR = 54
+    jx0 = X('f')
+    s.add(f'<rect x="{jx0 - 40}" y="{Y(JR) - 16}" width="34" height="{Y(JR + 4) - Y(JR) + 32}" rx="6" fill="#111827" stroke="#000"/>')
+    s.add(f'<circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="15" fill="#374151"/><circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="8" fill="#0f172a"/>')
+    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 - 6, '조이스틱 HW-504', 12.5, '#0891b2', 'end', 800)
+    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 + 12, '핀 5개를 f열에 꽂아 세우기', 11.5, '#0891b2', 'end', 700)
+    jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(JR))), ('+5V', COLOR['pwr'], (RAIL['R+'], Y(JR + 1))),
+             ('VRx', COLOR['joy'], hole('i', 9)), ('VRy', COLOR['joy'], hole('i', 7)), ('SW', COLOR['joy'], hole('i', 20))]
+    for i, (name, color, dest) in enumerate(jpins):
+        row = JR + i
+        s.add(f'<circle cx="{jx0}" cy="{Y(row)}" r="5" fill="#fbbf24" stroke="#000"/>')
+        s.text(X('g') - 2, Y(row) - 6, name, 10, '#0f172a', 'middle', 800)
+        if dest[0] in (RAIL['R-'], RAIL['R+']):
+            wire(s, hole('j', row), dest, color, width=4)
+        else:
+            wire(s, hole('j', row), dest, color, bend=120 + i * 18, width=4)
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → A GP1 (2)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← A GP0 (1)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — A GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    s.text(BX - 188, BY - 40, 'A 보드로 3선', 15, '#059669', 'middle', 800)
+    x = RAIL['R+'] + 24
+    s.text(x, Y(3) + 5, '← GND 38 → 파란 − 줄', 13, '#1f2937', 'start', 800)
+    s.text(x, Y(5) + 5, '← 3V3 36 → 빨간 + 줄 (5V 아님!)', 13, '#dc2626', 'start', 800)
+    s.text(x + 76, Y(14), '안쪽(파란 선 옆) = −', 13, '#2563eb', 'start', 800)
+    s.text(x + 76, Y(14) + 20, '바깥(빨간 선 옆) = +', 13, '#dc2626', 'start', 800)
+    s.text(BX - 14, Y(40), '왼쪽 레일: 아무것도 안 꽂음', 13.5, '#78716c', 'end', 800)
+    table = [
+        (COLOR['pwr'], '3V3 → + 레일', '3V3 (36, 오른쪽 위 다섯 번째)', '5줄'),
+        (COLOR['gnd'], 'GND → − 레일', 'GND (38, 오른쪽 위 세 번째)', '3줄'),
+        (COLOR['btn'], '버튼', 'GP14 (19)', '27·29줄'),
+        (COLOR['pot'], '가변저항 가운데', 'GP26 (31)', '47줄'),
+        (COLOR['pwr'], '가변저항 한쪽 끝', '+ 레일', '45줄'),
+        (COLOR['gnd'], '가변저항 다른 끝', 'AGND (33)', '49줄'),
+        (COLOR['gnd'], '조이스틱 GND', '− 레일', '54줄'),
+        (COLOR['pwr'], '조이스틱 +5V', '+ 레일 (3V3)', '55줄'),
+        (COLOR['joy'], '조이스틱 VRx', 'GP27 (32)', '56줄'),
+        (COLOR['joy'], '조이스틱 VRy', 'GP28 (34)', '57줄'),
+        (COLOR['joy'], '조이스틱 SW', 'GP16 (21)', '58줄'),
+        (COLOR['uart_tx'], 'A로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
+    ]
+    steps = ['C와 같아요: Pico 1~20줄, A로 3선, 버튼(19줄 → 27줄, 29줄 → − 레일)',
+             '<b>오른쪽 위 세 번째 핀(GND 38)</b> → 파란 − 줄, <b>다섯 번째 핀(3V3 36)</b> → 빨간 + 줄. 맨 위 두 핀(5V)은 비우기',
+             '<b>30줄에서 레일이 끊겨요</b>: 짧은 선 2개로 − 줄 위·아래, + 줄 위·아래 잇기',
+             '가변저항 45·47·49줄: 45 → + 레일, 47(가운데) → GP26, 49 → AGND',
+             '조이스틱 54~58줄에 꽂아 세우기 (GND · +5V · VRx · VRy · SW 순서 확인). +5V 핀도 <b>3V3(+ 레일)</b>로',
+             'LED · 저항 · 왼쪽 레일 선은 <b>없음</b>. 안 되는 선이 있으면 <b>점퍼선부터 바꿔 보기</b>']
+    page('B 보드 최종 배선 — 버튼 · 가변저항 · 조이스틱 (LED 없음)',
+         '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
-    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html'); board_C_final(out + '/C-final.html')
+    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html'); board_C_final(out + '/C-final.html'); board_B_final(out + '/B-final.html')
     print('ok')
