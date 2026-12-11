@@ -230,21 +230,26 @@ def board_B(file):
     # 가변저항: 다리 f45 · f47 · f49
     pot(s, 'f', [45, 47, 49])
     wire(s, hole('j', 45), (RAIL['R+'], Y(45)), COLOR['pwr'])
-    split_bridge(s, 'R+'); split_bridge(s, 'L-'); split_note(s)
+    split_bridge(s, 'R+'); split_bridge(s, 'R-'); split_bridge(s, 'L-'); split_note(s)
     wire(s, hole('h', 47), hole('i', 10), COLOR['pot'], bend=70)
     wire(s, hole('h', 49), hole('j', 8), COLOR['gnd'], bend=96, width=4)
-    # 조이스틱 (빵판 오른쪽 밖)
-    jx, jy = 1020, Y(9)
-    s.add(f'<rect x="{jx}" y="{jy - 60}" width="170" height="250" rx="16" fill="#111827" stroke="#000"/>')
-    s.add(f'<circle cx="{jx + 85}" cy="{jy + 10}" r="46" fill="#374151"/><circle cx="{jx + 85}" cy="{jy + 10}" r="26" fill="#0f172a" stroke="#4b5563" stroke-width="3"/>')
-    s.text(jx + 85, jy - 76, '조이스틱 HW-504 (암-수 점퍼)', 15, '#0891b2', 'middle', 800)
-    jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(22))), ('+5V → 3V3', COLOR['pwr'], (RAIL['R+'], Y(24))),
+    # 조이스틱 HW-504: 핀 5개를 54~58줄 f열에 한 줄에 하나씩 꽂아 세운다 (선 없이)
+    JR = 54
+    jx0 = X('f')
+    s.add(f'<rect x="{jx0 - 40}" y="{Y(JR) - 16}" width="34" height="{Y(JR + 4) - Y(JR) + 32}" rx="6" fill="#111827" stroke="#000"/>')
+    s.add(f'<circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="15" fill="#374151"/><circle cx="{jx0 - 23}" cy="{(Y(JR) + Y(JR + 4)) / 2}" r="8" fill="#0f172a"/>')
+    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 - 6, '조이스틱 HW-504', 12.5, '#0891b2', 'end', 800)
+    s.text(jx0 - 52, (Y(JR) + Y(JR + 4)) / 2 + 12, '핀 5개를 f열에 꽂아 세우기', 11.5, '#0891b2', 'end', 700)
+    jpins = [('GND', COLOR['gnd'], (RAIL['R-'], Y(JR))), ('+5V', COLOR['pwr'], (RAIL['R+'], Y(JR + 1))),
              ('VRx', COLOR['joy'], hole('i', 9)), ('VRy', COLOR['joy'], hole('i', 7)), ('SW', COLOR['joy'], hole('i', 20))]
     for i, (name, color, dest) in enumerate(jpins):
-        py = jy + 86 + i * 20
-        s.add(f'<circle cx="{jx + 14}" cy="{py}" r="5" fill="#fbbf24"/>')
-        s.text(jx + 26, py + 5, name, 13, '#f9fafb', 'start', 700)
-        wire(s, (jx + 14, py), dest, color, bend=-30, width=4)
+        row = JR + i
+        s.add(f'<circle cx="{jx0}" cy="{Y(row)}" r="5" fill="#fbbf24" stroke="#000"/>')
+        s.text(X('g') - 2, Y(row) - 6, name, 10, '#0f172a', 'middle', 800)
+        if dest[0] in (RAIL['R-'], RAIL['R+']):
+            wire(s, hole('j', row), dest, color, width=4)
+        else:
+            wire(s, hole('j', row), dest, color, bend=120 + i * 18, width=4)
     for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → A GP1 (2)', COLOR['uart_tx']),
                                              (2, 'GP1 (2) ← A GP0 (1)', COLOR['uart_rx']),
                                              (3, 'GND (3) — A GND (3)', COLOR['gnd']))):
@@ -259,20 +264,21 @@ def board_B(file):
         (COLOR['pot'], '가변저항 가운데', 'GP26 (31)', '47줄'),
         (COLOR['pwr'], '가변저항 한쪽 끝', '+ 레일 (3V3)', '45줄'),
         (COLOR['gnd'], '가변저항 다른 끝', 'AGND (33)', '49줄'),
-        (COLOR['joy'], '조이스틱 VRx', 'GP27 (32)', '빵판 밖'),
-        (COLOR['joy'], '조이스틱 VRy', 'GP28 (34)', '빵판 밖'),
-        (COLOR['joy'], '조이스틱 SW', 'GP16 (21)', '빵판 밖'),
-        (COLOR['pwr'], '조이스틱 +5V', '+ 레일 (3V3)', '5V 금지'),
+        (COLOR['gnd'], '조이스틱 GND', '− 레일', '54줄'),
+        (COLOR['pwr'], '조이스틱 +5V', '+ 레일 (3V3)', '55줄 · 5V 금지'),
+        (COLOR['joy'], '조이스틱 VRx', 'GP27 (32)', '56줄'),
+        (COLOR['joy'], '조이스틱 VRy', 'GP28 (34)', '57줄'),
+        (COLOR['joy'], '조이스틱 SW', 'GP16 (21)', '58줄'),
         (COLOR['uart_tx'], 'A로 3선', 'GP0 · GP1 · GND', '1·2·3번'),
     ]
     steps = ['USB를 뽑고 Pico를 <b>빵판 맨 위 1~20줄</b>에 홈을 걸쳐 꽂기 (USB가 위)',
              '열 글자(a~j)는 빵판마다 순서가 달라요. <b>글자 말고 Pico 핀 바로 옆 구멍</b>을 기준으로',
              '3V3(36번) → <b>오른쪽 + 레일</b>, GND(38번·18번) → 양쪽 <b>− 레일</b>',
-             '부품은 <b>줄을 띄워서</b>: 버튼 27줄, LED 34줄, 가변저항 45줄',
+             '부품은 <b>줄을 띄워서</b>: 버튼 27줄, LED 34줄, 가변저항 45줄, 조이스틱 54줄',
              '버튼은 <b>가운데 홈 양쪽으로 두 칸씩</b> 걸쳐 27·29줄에. 선은 <b>대각선 두 다리</b> 쪽(왼쪽 위 27줄, 오른쪽 아래 29줄)에',
-             '조이스틱(HW-504)은 빵판에 꽂지 말고 <b>암-수 점퍼 5개</b>로. 핀 이름은 기판 글씨 확인, <b>+5V 핀도 3V3</b>에',
+             '조이스틱(HW-504)은 <b>핀 5개를 54~58줄에 한 줄에 하나씩</b> 꽂아 세우기. 기판 글씨로 GND가 54줄 쪽인지 확인, <b>+5V 핀은 3V3(+ 레일)</b>로',
              '마지막에 A로 가는 3선 (<b>TX↔RX 교차</b>, GND 꼭)',
-             '<b>전원 레일이 30줄에서 끊겨 있어요</b>: 그림의 짧은 선 2개로 위·아래 잇기',
+             '<b>전원 레일이 30줄에서 끊겨 있어요</b>: 그림의 짧은 선 3개로 위·아래 잇기 (왼쪽 −, 오른쪽 −, 오른쪽 +)',
              '5V(VBUS 40번)에는 아무것도 꽂지 않기']
     page('B 보드 넓은 배선도 — 재즈바 LED · 버튼 · 가변저항 · 조이스틱',
          '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
