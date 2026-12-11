@@ -4,6 +4,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createPrimitives } from '../garden/primitives.js';
 import { addSky } from '../garden/sky.js';
+import { addLayout, swingDoors } from '../garden/layout.js';
+import { addDecor } from '../garden/decor.js';
+import { createLightKit, addZoneLights, updateTwinkles } from '../garden/lights.js';
+import { createBearView } from '../garden/bear_view.js';
+import { TREE } from '../garden/places.js';
 
 const FH = 3.4;               // 층 높이
 const SLAB = 0.3;
@@ -24,7 +29,7 @@ function mergeStatic(root, skip) {
   root.updateMatrixWorld(true);
   const groups = new Map();
   root.traverse((o) => {
-    if (!o.isMesh || !o.geometry.index || !o.geometry.attributes.normal) return;
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.geometry.attributes.normal) return;
     for (let a = o; a; a = a.parent) if (skip.has(a)) return;
     if (!groups.has(o.material.uuid)) groups.set(o.material.uuid, { mat: o.material, list: [] });
     groups.get(o.material.uuid).list.push(o);
@@ -443,31 +448,31 @@ export function createBuildingScene(container) {
   cone(0.35, 0.3, 0, 3.8, FH * 2 - 0.95, 1.2, scene, glow('KITCHEN', 0xf4f8ff));
   for (let i = 0; i < 3; i++) bx(0.7, 0.04, 0.3, 0x8b6b4a, 2.2 + i * 0.9, Y2 + 2.15, -HALF_D + 0.2);  // 선반
 
-  // ───── 옥상 정원 ─────
-  bx(HALF_W * 2 - 0.4, 0.12, HALF_D * 2 - 0.4, 0x4d7a48, 0, YR + 0.06, 0);   // 잔디
-  bx(HALF_W * 2 - 0.4, 0.04, HALF_D * 2 - 0.4, 0xf2f6fb, 0, YR + 0.14, 0, scene,
-    new THREE.MeshStandardMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.55, roughness: 1 }));
-  function pine(x, z, s = 1, star = false) {
-    cyl(0.1 * s, 0.12 * s, 0.4 * s, 0x5a3a26, x, YR + 0.3 * s, z);
-    cone(0.9 * s, 1.3 * s, 0x2f7a45, x, YR + 1.0 * s, z);
-    cone(0.68 * s, 1.0 * s, 0x37894f, x, YR + 1.55 * s, z);
-    cone(0.45 * s, 0.8 * s, 0x41975a, x, YR + 2.0 * s, z);
-    if (star) sph(0.15 * s, 0, x, YR + 2.5 * s, z, scene, glow('GARDEN', 0xffd75e, 0.6));
+  // ───── 옥상 정원 = 크리스마스 정원 화면을 그대로 줄여 올린 것 ─────
+  // 옥상에서 조이스틱을 누르면 이 장면이 커지면서 크리스마스 정원 화면으로 이어진다.
+  const roof = new THREE.Group();
+  const gkit = createPrimitives(roof);
+  const roofLights = createLightKit();
+  const { doors: roofDoors } = addLayout(roof, gkit);
+  addDecor(roof, gkit, roofLights);
+  const roofZone = addZoneLights(roof, TREE);
+  const roofBear = createBearView(roof, gkit);
+  roofBear.root.position.set(1.2, 0, 0.4);          // 문 안쪽에서 기다리는 곰
+  roofBear.root.rotation.y = 0.4;
+  {
+    // 정원 문 밖의 길과 넓은 땅은 옥상 밖으로 나가므로 뺀다
+    roof.updateMatrixWorld(true);
+    const box = new THREE.Box3(), drop = [];
+    roof.traverse((o) => {
+      if (o === roof || !(o.isMesh || o.isLine || o.isPoints)) return;
+      box.setFromObject(o);
+      if (box.max.z > 2.45 || box.max.x - box.min.x > 30) drop.push(o);
+    });
+    drop.forEach((o) => o.parent.remove(o));
   }
-  pine(-4.6, -1.8, 1.15, true);
-  for (const [x, z] of [[-6, 2.6], [5.8, -2.8], [6, 2.4], [-6.2, -3.2]]) pine(x, z, 0.6);
-  for (let i = 0; i < 6; i++) {                                              // 트리 장식
-    const a = i * 1.05;
-    sph(0.09, 0, -4.6 + Math.cos(a) * 0.55, YR + 1.2 + (i % 3) * 0.35, -1.8 + Math.sin(a) * 0.55, scene,
-      glow('GARDEN', [0xff4455, 0xffd54f, 0x66d18a][i % 3], 0.3));
-  }
-  bx(1.8, 0.12, 0.5, 0x7a5236, 1.5, YR + 0.55, -2.8);                       // 벤치
-  for (const dx of [-0.7, 0.7]) bx(0.1, 0.45, 0.4, 0x3a3a3a, 1.5 + dx, YR + 0.3, -2.8);
-  // 입구 아치 (조이스틱을 누르면 이리로 들어간다)
-  for (const dx of [-1.1, 1.1]) cyl(0.08, 0.08, 2.0, 0x8a6a4a, 0.6 + dx, YR + 1.0, 2.6);
-  const arch = kit.sign('CHRISTMAS GARDEN', { w: 2.8, h: 0.45, fg: '#fff4d6', bg: '#7f1d1d' });
-  arch.position.set(0.6, YR + 2.1, 2.62);
-  scene.add(arch);
+  roof.scale.setScalar(0.68);
+  roof.position.set(0, YR + 0.02, 2.33);
+  scene.add(roof);
   // 난간 전구 (C 보드 밝기)
   const fairy = [];
   for (let i = 0; i <= 28; i++) {
@@ -478,104 +483,6 @@ export function createBuildingScene(container) {
     const z = HALF_D - i * (HALF_D * 2 / 16);
     fairy.push(sph(0.08, 0, HALF_W + 0.1, YR + 0.62, z, scene, glow('GARDEN', [0xffd38a, 0xfff0d0, 0xffb870][i % 3])));
   }
-  for (const [x, z] of [[-1.8, 2.8], [3.8, 2.8]]) {                         // 가로등
-    cyl(0.05, 0.06, 1.6, 0x2b2f36, x, YR + 0.8, z);
-    sph(0.17, 0, x, YR + 1.7, z, scene, glow('GARDEN', 0xffe2a8));
-  }
-
-  // ───── 옥상 더 꾸미기 ─────
-  const RT = YR + 0.14;   // 옥상 바닥 윗면
-  // 머리 위 전구 줄 (C 보드 밝기)
-  const poleH = 3.0;
-  const poles = [[-6.6, -3.6], [6.6, -3.6], [-6.6, 3.2], [6.6, 3.2]];
-  for (const [x, z] of poles) { cyl(0.06, 0.07, poleH, 0x2b2f36, x, RT + poleH / 2, z); sph(0.08, 0x2b2f36, x, RT + poleH, z); }
-  const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a2a });
-  for (const [[ax, az], [bx2, bz]] of [[poles[0], poles[3]], [poles[1], poles[2]], [poles[0], poles[1]], [poles[2], poles[3]]]) {
-    const pts = [];
-    const n = 26;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const y = RT + poleH - 0.05 - Math.sin(Math.PI * t) * 0.9;
-      pts.push(new THREE.Vector3(ax + (bx2 - ax) * t, y, az + (bz - az) * t));
-      if (i % 2 === 1) sph(0.075, 0, pts[i].x, y - 0.1, pts[i].z, scene, glow('GARDEN', [0xffd38a, 0xfff0d0, 0xffb870, 0xff8a7a][i % 4]));
-    }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
-  }
-  // 트리 아래 선물 상자
-  for (const [dx, dz, w, h, c, rib] of [[0.9, 0.5, 0.45, 0.35, 0xc62a3a, 0xffd54f], [0.3, 1.0, 0.38, 0.3, 0x2f7a45, 0xffffff],
-    [-0.8, 0.8, 0.5, 0.4, 0xffd54f, 0xc62a3a], [1.2, -0.3, 0.32, 0.28, 0x3b6fd8, 0xffffff], [-0.2, 1.2, 0.3, 0.45, 0xffffff, 0xc62a3a]]) {
-    const x = -4.6 + dx, z = -1.8 + dz;
-    bx(w, h, w, c, x, RT + h / 2, z);
-    bx(w + 0.02, h + 0.02, 0.07, rib, x, RT + h / 2, z);
-    bx(0.07, h + 0.02, w + 0.02, rib, x, RT + h / 2, z);
-    sph(0.07, rib, x, RT + h + 0.04, z);
-  }
-  // 눈사람
-  const snowWhite = plain(0xf7fbff, { roughness: 0.9 });
-  const sx = 4.4, sz = 0.6;
-  put(new THREE.SphereGeometry(0.5, 20, 16), snowWhite, sx, RT + 0.45, sz);
-  put(new THREE.SphereGeometry(0.36, 20, 16), snowWhite, sx, RT + 1.12, sz);
-  put(new THREE.SphereGeometry(0.26, 20, 16), snowWhite, sx, RT + 1.6, sz);
-  for (const dx of [-0.09, 0.09]) sph(0.035, 0x111111, sx + dx, RT + 1.66, sz + 0.23);
-  put(new THREE.ConeGeometry(0.05, 0.28, 10), plain(0xff7a1a), sx, RT + 1.6, sz + 0.36, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 3; i++) sph(0.035, 0x111111, sx, RT + 0.95 + i * 0.14, sz + 0.35);
-  put(new THREE.TorusGeometry(0.27, 0.07, 8, 20), plain(0xc62a3a), sx, RT + 1.38, sz, [Math.PI / 2, 0, 0]);
-  cyl(0.24, 0.24, 0.04, 0x111111, sx, RT + 1.82, sz);
-  cyl(0.17, 0.17, 0.3, 0x111111, sx, RT + 1.98, sz);
-  bx(0.05, 0.05, 0.6, 0x5a3a26, sx + 0.42, RT + 1.15, sz, scene).rotation.z = 0.6;
-  bx(0.05, 0.05, 0.6, 0x5a3a26, sx - 0.42, RT + 1.15, sz, scene).rotation.z = -0.6;
-  // 모닥불과 의자
-  const fpx = 0.9, fpz = -0.4;
-  put(new THREE.TorusGeometry(0.5, 0.14, 8, 18), plain(0x7c7f86), fpx, RT + 0.12, fpz, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 4; i++) bx(0.7, 0.1, 0.1, 0x5a3a26, fpx, RT + 0.12, fpz).rotation.y = i * Math.PI / 4;
-  for (const [dx, dz, s2] of [[0, 0, 1], [0.12, 0.08, 0.7], [-0.1, -0.05, 0.6]]) {
-    const f = put(new THREE.ConeGeometry(0.2 * s2, 0.6 * s2, 10), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: new THREE.Color(0xff6a1a), emissiveIntensity: 0, transparent: true, opacity: 0.92 }),
-      fpx + dx, RT + 0.3 + 0.3 * s2, fpz + dz);
-    f.userData.seed = Math.random() * 10;
-    fx.fire.push(f);
-  }
-  const fireLight = new THREE.PointLight(0xff8a3a, 0, 6, 1.6);
-  fireLight.position.set(fpx, RT + 0.8, fpz);
-  scene.add(fireLight);
-  for (const a of [0.4, 2.2, 4.0]) {
-    const cx = fpx + Math.cos(a) * 1.35, cz = fpz + Math.sin(a) * 1.35;
-    const chair = new THREE.Group();
-    chair.position.set(cx, RT, cz);
-    chair.rotation.y = -a - Math.PI / 2;
-    const cm = plain(0xd9b27a);
-    for (const [w, h, d, x, y, z] of [[0.6, 0.06, 0.55, 0, 0.35, 0], [0.6, 0.6, 0.06, 0, 0.65, -0.28], [0.06, 0.35, 0.06, -0.26, 0.17, 0.22], [0.06, 0.35, 0.06, 0.26, 0.17, 0.22], [0.06, 0.35, 0.06, -0.26, 0.17, -0.22], [0.06, 0.35, 0.06, 0.26, 0.17, -0.22]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cm); m.position.set(x, y, z); chair.add(m);
-    }
-    const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.4), plain([0xc62a3a, 0x2f7a45, 0x3b6fd8][Math.round(a) % 3]));
-    blanket.position.set(0, 0.39, 0.02); chair.add(blanket);
-    scene.add(chair);
-  }
-  // 빛나는 순록 장식
-  const deer = glow('GARDEN', 0xfff1cf, 0.15);
-  const rx = 5.0, rz = -1.4;
-  bx(0.9, 0.36, 0.3, 0, rx, RT + 0.95, rz, scene, deer);
-  for (const [dx, dz] of [[-0.35, -0.1], [-0.35, 0.1], [0.35, -0.1], [0.35, 0.1]]) cyl(0.04, 0.04, 0.78, 0, rx + dx, RT + 0.39, rz + dz, scene, deer);
-  bx(0.14, 0.45, 0.14, 0, rx + 0.5, RT + 1.3, rz, scene, deer).rotation.z = -0.35;
-  bx(0.32, 0.18, 0.18, 0, rx + 0.7, RT + 1.52, rz, scene, deer);
-  for (const dz of [-0.07, 0.07]) {
-    cyl(0.02, 0.02, 0.4, 0, rx + 0.6, RT + 1.78, rz + dz * 2.5, scene, deer).rotation.x = dz * 6;
-    cyl(0.02, 0.02, 0.2, 0, rx + 0.5, RT + 1.9, rz + dz * 3.5, scene, deer).rotation.z = 0.8;
-  }
-  sph(0.06, 0, rx + 0.88, RT + 1.5, rz, scene, glow('GARDEN', 0xff3344, 0.4));
-  // 입구에서 모닥불까지 돌길 + 지팡이 사탕
-  for (let i = 0; i < 6; i++) put(new THREE.CylinderGeometry(0.26, 0.28, 0.05, 10), plain(0x9aa0a8), 0.6 + Math.sin(i * 0.9) * 0.15, RT + 0.03, 2.4 - i * 0.42);
-  const red = plain(0xd8263a), white = plain(0xffffff);
-  for (const [x, z] of [[-0.3, 2.0], [1.5, 2.0], [-0.3, 1.1], [1.5, 1.1]]) {
-    for (let k = 0; k < 6; k++) put(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), k % 2 ? white : red, x, RT + 0.06 + k * 0.12, z);
-    put(new THREE.TorusGeometry(0.11, 0.05, 8, 12, Math.PI), red, x + (x < 0.6 ? 0.11 : -0.11), RT + 0.72, z);
-  }
-  // 뒤쪽 화단과 눈 덮인 덤불
-  bx(2.6, 0.4, 0.7, 0x7a5236, -1.6, RT + 0.2, -3.25);
-  for (let i = 0; i < 4; i++) {
-    sph(0.3, 0x3f7f4a, -2.55 + i * 0.63, RT + 0.55, -3.25);
-    sph(0.18, 0xf4f8ff, -2.5 + i * 0.63, RT + 0.76, -3.2);
-  }
-
   // ───── 눈 (옥상 위) ─────
   const SNOW_N = 700;
   const snowGeo = new THREE.BufferGeometry();
@@ -638,7 +545,7 @@ export function createBuildingScene(container) {
   }
   aim();
 
-  mergeStatic(scene, new Set([...eq, curtainL, curtainR, fan, ...fx.candles, ...fx.fire, ...fx.tiles, ...fx.beams,
+  mergeStatic(scene, new Set([...eq, curtainL, curtainR, fan, ...fx.candles, ...fx.tiles, ...fx.beams, roofDoors.GARDEN.hinge,
     ...picks, ...Object.values(zones).map(z => z.fill)]));
 
   let active = true;
@@ -673,13 +580,14 @@ export function createBuildingScene(container) {
       tile.material.emissiveIntensity = (0.15 + 1.6 * on * on) * Math.max(jazzOn * 0.6, beat) ;
     });
     fx.candles.forEach((c, i) => { c.scale.y = 1 + 0.25 * Math.sin(t * 9 + i * 2); });
+    // 옥상 정원: C 보드 밝기 하나로 트리·전구·가로등이 함께 (정원 화면과 같은 전구)
     const roofOn = zones.GARDEN.shown / 100;
-    fx.fire.forEach((f) => {
-      const k = 0.75 + 0.25 * Math.sin(t * 11 + f.userData.seed) + 0.1 * Math.sin(t * 23 + f.userData.seed * 2);
-      f.material.emissiveIntensity = (0.4 + roofOn * 2.6) * k;
-      f.scale.y = 0.9 + 0.2 * k;
-    });
-    fireLight.intensity = (1 + roofOn * 9) * (0.85 + 0.15 * Math.sin(t * 13));
+    roofLights.treeGlow.emissiveIntensity = roofOn * 5.5;
+    roofLights.lampGlow.emissiveIntensity = roofOn * 5.5;
+    updateTwinkles(roofLights, roofOn, roofOn, t);
+    roofZone.treeLight.intensity = roofOn * 12;
+    roofZone.gardenLight.intensity = roofOn * 16;
+    swingDoors(roofDoors);
     // 재즈바 음악 막대
     shownFeat.music += (feat.music - shownFeat.music) * 0.15;
     const jazzLv = zones.JAZZ.shown / 100;
@@ -755,6 +663,7 @@ export function createBuildingScene(container) {
       z.goal = level; z.online = online !== false; z.busy = !!busy;
     },
     select(id) { if (zones[id]) { selected = id; aim(); } },
+    setGate(open) { roofDoors.GARDEN.target = open ? roofDoors.GARDEN.openAngle : 0; },
     setCloseUp(on) { closeUp = !!on; aim(); },
     isCloseUp: () => closeUp,
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),   // 시험용

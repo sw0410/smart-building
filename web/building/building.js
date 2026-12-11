@@ -69,6 +69,7 @@ export function createBuildingMode({ container, control, garden, audio, stage })
 
   function render() {
     const open = control.canOperate();
+    view.setGate(open);
     for (const id of Object.keys(INFO)) {
       const info = INFO[id];
       const z = info.physical ? control.zone(id) : { level: virtual[id], online: true, busy: false };
