@@ -535,7 +535,72 @@ def board_B_final(file):
          '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
 
 
+def board_A_final(file):
+    """A 보드 최종본: RC522를 세워서 꽂고, 선마다 색을 다르게, 핀은 USB 쪽부터 센 번호로."""
+    s = Svg()
+    used = [1, 2, 3, 6, 7, 8, 12, 13, 14, 15, 16, 17, 36]
+    breadboard(s, used); pico(s, 'A 보드', used)
+    RR = 40
+    xd = X('d')
+    s.add(f'<rect x="{xd + 8}" y="{Y(RR) - 16}" width="30" height="{Y(RR + 7) - Y(RR) + 32}" rx="5" fill="#1d4ed8" stroke="#1e3a8a"/>')
+    s.text(xd + 62, (Y(RR) + Y(RR + 7)) / 2 - 8, 'RC522 카드 리더', 13, '#1d4ed8', 'start', 800)
+    s.text(xd + 62, (Y(RR) + Y(RR + 7)) / 2 + 12, '세워서 핀 8개를 d열에', 11.5, '#1d4ed8', 'start', 700)
+    C = {'3.3V': '#dc2626', 'RST': '#7c3aed', 'GND': '#1f2937', 'MISO': '#ea580c', 'MOSI': '#0891b2', 'SCK': '#2563eb', 'SDA': '#db2777'}
+    pins = [('3.3V', 'PWR'), ('RST', 12), ('GND', 13), ('IRQ', None), ('MISO', 16), ('MOSI', 15), ('SCK', 14), ('SDA', 17)]
+    for i, (name, pin) in enumerate(pins):
+        row = RR + i
+        s.add(f'<circle cx="{xd}" cy="{Y(row)}" r="5" fill="#fbbf24" stroke="#000"/>')
+        s.text(X('c') - 2, Y(row) - 6, name, 9.5, '#0f172a', 'middle', 800)
+        if pin == 'PWR':
+            routed(s, [(X('e'), Y(row)), (X('j') + 13, Y(row)), (X('j') + 13, Y(5)), (X('j'), Y(5))], C[name], width=5)
+        elif pin:
+            wire(s, hole('a' if pin == 13 else 'b', row), hole('a' if pin == 13 else 'b', pin), C[name], bend=-46 - i * 9, width=5)
+        else:
+            s.text(xd + 62, Y(RR + 6) + 4, 'IRQ(43줄): 비움', 11.5, '#78716c', 'start', 700)
+    for idx, (row, txt, color) in enumerate(((1, 'GP0 (1) → B GP1 (2)', COLOR['uart_tx']),
+                                             (2, 'GP1 (2) ← B GP0 (1)', COLOR['uart_rx']),
+                                             (3, 'GND (3) — B GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx, txt, color)
+    for idx, (row, txt, color) in enumerate(((6, 'GP4 (6) → C GP1 (2)', COLOR['uart_tx']),
+                                             (7, 'GP5 (7) ← C GP0 (1)', COLOR['uart_rx']),
+                                             (8, 'GND (8) — C GND (3)', COLOR['gnd']))):
+        out_label(s, row, idx + 3, txt, color)
+    s.text(240, BY - 6 + 40 + 5, 'B 보드로 →', 15, '#059669', 'end', 800)
+    s.text(240, BY - 6 + 160 + 5, 'C 보드로 →', 15, '#d97706', 'end', 800)
+    # 왼쪽 핀 번호 (USB 쪽부터)
+    for row, txt, color in ((12, '왼쪽 12번째 핀 GP9 ← RST', C['RST']), (13, '왼쪽 13번째 핀 GND ← GND', C['GND']),
+                            (14, '왼쪽 14번째 핀 GP10 ← SCK', C['SCK']), (15, '왼쪽 15번째 핀 GP11 ← MOSI', C['MOSI']),
+                            (16, '왼쪽 16번째 핀 GP12 ← MISO', C['MISO']), (17, '왼쪽 17번째 핀 GP13 ← SDA', C['SDA'])):
+        s.text(BX - 14, Y(row) + 5, txt, 13, color, 'end', 800)
+    x = RAIL['R+'] + 24
+    right_top_guide(s, [5])
+    s.text(x, Y(1) + 15, '← 1~4번째 핀: 비움 (5V 등)', 13, '#dc2626', 'start', 800)
+    s.text(x, Y(5) + 5, '← 5번째 핀 (3V3) ← RC522 3.3V (빨간 선)', 13, C['3.3V'], 'start', 800)
+    s.text(x, Y(8), 'A는 전원 레일을 안 써요', 13, '#57534e', 'start', 800)
+    table = [
+        (C['3.3V'], 'RC522 3.3V', '오른쪽 5번째 (3V3 36)', '40줄'),
+        (C['RST'], 'RC522 RST', '왼쪽 12번째 (GP9)', '41줄'),
+        (C['GND'], 'RC522 GND', '왼쪽 13번째 (GND)', '42줄'),
+        ('#a8a29e', 'RC522 IRQ', '연결 안 함', '43줄'),
+        (C['MISO'], 'RC522 MISO', '왼쪽 16번째 (GP12)', '44줄'),
+        (C['MOSI'], 'RC522 MOSI', '왼쪽 15번째 (GP11)', '45줄'),
+        (C['SCK'], 'RC522 SCK', '왼쪽 14번째 (GP10)', '46줄'),
+        (C['SDA'], 'RC522 SDA', '왼쪽 17번째 (GP13)', '47줄'),
+        (COLOR['uart_tx'], 'B로 3선', '왼쪽 1·2·3번째', 'GP0 · GP1 · GND'),
+        (COLOR['uart_rx'], 'C로 3선', '왼쪽 6·7·8번째', 'GP4 · GP5 · GND'),
+    ]
+    steps = ['Pico를 1~20줄에 (USB가 위). A는 <b>전원 레일을 쓰지 않아요</b>',
+             'RC522를 <b>세워서</b> 핀 8개를 d열 40~47줄에. 기판 글씨 순서: <b>3.3V가 40줄(위)</b> → RST · GND · IRQ · MISO · MOSI · SCK · SDA',
+             '같은 줄 a·b 구멍에서 Pico <b>왼쪽 12~17번째 핀</b>으로 선 6개 (IRQ는 비움)',
+             'RC522 3.3V(40줄)는 홈을 건너 <b>오른쪽 5번째 핀(3V3)</b>으로. 1~4번째(5V 등)는 비우기',
+             'B로: 왼쪽 <b>1·2·3번째</b> → B의 <b>2·1·3번째</b> (1↔2 엇갈려서, GND끼리)',
+             'C로: 왼쪽 <b>6·7·8번째</b> → C의 <b>2·1·3번째</b> (엇갈려서, GND끼리)',
+             '안 되는 선이 있으면 <b>점퍼선부터 바꿔 보기</b>']
+    page('A 보드 최종 배선 — RC522 카드 리더 · B/C 통신',
+         '60줄 빵판 · 오른쪽 숫자 기준 (위 1 → 아래 60)', s, steps, table, file)
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
-    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html'); board_C_final(out + '/C-final.html'); board_B_final(out + '/B-final.html')
+    board_A(out + '/A.html'); board_B(out + '/B.html'); board_C(out + '/C.html'); board_C_final(out + '/C-final.html'); board_B_final(out + '/B-final.html'); board_A_final(out + '/A-final.html')
     print('ok')
