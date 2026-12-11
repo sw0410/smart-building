@@ -47,18 +47,13 @@ export function createBuildingMode({ container, control, garden, audio, stage })
         </div>
       </div>`).join('')}
     </div>
+    <div class="bc-lock">🔒 카드를 찍어 출입 인증</div>
     <div class="bh-card">
-      <div class="bc-head"><span class="bc-ico"></span><span class="bc-where"></span><b class="bc-name"></b><span class="bc-src"></span></div>
-      <div class="bc-stats">
-        <div><small>조명</small><b class="bc-lv"></b></div>
-        <div><small class="bc-fn"></small><b class="bc-fv"></b></div>
-      </div>
-      <div class="bc-keys">
-        <span><kbd>🕹 ↑↓</kbd> 층</span><span><kbd>🕹 ←→</kbd> 구역</span>
-        <span><kbd>🔘 B 버튼</kbd> 조명</span><span><kbd>🎛 손잡이</kbd> <em class="bc-dial"></em></span>
-        <span class="bc-press"><kbd>🕹 꾹</kbd> <em></em></span>
-      </div>
-      <div class="bc-lock">🔒 A 보드에 카드를 찍어 출입 인증을 해 주세요</div>
+      <span class="bc-ico"></span><span class="bc-where"></span><b class="bc-name"></b>
+      <span class="bc-stat">💡 <b class="bc-lv"></b></span>
+      <span class="bc-stat"><span class="bc-fi"></span> <b class="bc-fv"></b></span>
+      <span class="bc-press">🕹 꾹 → 정원 🎄</span>
+      <span class="bc-src"></span>
     </div>
     <div class="bh-warp"></div>`;
   container.appendChild(hud);
@@ -99,14 +94,14 @@ export function createBuildingMode({ container, control, garden, audio, stage })
     q('.bc-where').textContent = info.where;
     q('.bc-name').textContent = info.name;
     const srcEl = q('.bc-src');
-    srcEl.textContent = info.physical ? (z.online ? `실물 ${info.board} 보드 LED` : `${info.board} 보드 확인 불가`) : '가상 구역 · 화면만';
+    srcEl.textContent = info.physical ? (z.online ? `${info.board} 보드` : `${info.board} 확인 불가`) : '가상';
     srcEl.className = 'bc-src ' + (info.physical ? (z.online ? 'live' : 'dead') : 'virt');
     q('.bc-lv').textContent = info.physical && !z.online ? '—' : `${z.busy ? z.goal : z.level}%`;
-    q('.bc-fn').textContent = info.featName;
-    q('.bc-fv').textContent = `${featOf(selected)}${selected === 'JAZZ' && !audio?.on ? ' (캐럴 꺼짐)' : ''}`;
-    q('.bc-dial').textContent = info.featName;
-    q('.bc-press em').textContent = selected === 'GARDEN' ? '정원으로 들어가기 🎄' : (view.isCloseUp() ? '전체 보기' : '확대');
-    q('.bh-card').classList.toggle('locked', !open);
+    q('.bc-fi').textContent = info.featIcon;
+    q('.bc-fv').textContent = String(featOf(selected));
+    q('.bh-card').title = `${info.featName}`;
+    q('.bc-press').hidden = selected !== 'GARDEN';
+    hud.classList.toggle('locked', !open);
   }
   control.onRender(render);
 
@@ -236,6 +231,7 @@ export function createBuildingMode({ container, control, garden, audio, stage })
     if (e.code === 'Digit1' || e.code === 'Backspace') { e.preventDefault(); backToBuilding(); }
     else if (e.code === 'Digit2') { e.preventDefault(); if (mode === 'building') { select('GARDEN'); enterGarden(); } }
     else if (e.code === 'KeyR' && mode === 'building') view.resetView();
+    else if (e.code === 'KeyH') document.body.classList.toggle('hud-off');   // 관제 패널 숨기기 (녹화용)
   });
   // 마우스로도 구역 고르기 (드래그는 회전)
   let downAt = null;
