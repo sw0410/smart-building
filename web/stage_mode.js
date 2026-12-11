@@ -1,8 +1,7 @@
 // 무대 모드: 빔프로젝터 시연용 관객 화면.
 // 통신·인증 규칙(control.js)은 건드리지 않는다. 보드에서 온 줄을 엿보고, 곰 말풍선과 큰 알림만 띄운다.
 // F = 무대 모드 켜기/끄기, Enter 또는 클릭 = 시작 표지 넘기기, Esc = 나가기.
-// 글꼴 lib/fonts/jua-stage.woff2 는 이 파일의 한글만 담았다. 문구에 새 글자를 넣으면 다시 만든다:
-//   pyftsubset Jua-Regular.ttf --text-file=<이 파일과 stage_readout.js 글자> --flavor=woff2 --output-file=web/lib/fonts/jua-stage.woff2
+// 글꼴 lib/fonts/jua-stage.woff2 는 자주 쓰는 한글 2,350자(KS X 1001)와 영문·숫자를 담았다. 문구를 바꿔도 대부분 그대로 보인다.
 // (없는 글자는 기본 고딕으로 보일 뿐 동작에는 문제없다)
 
 const ZONES_BY_MODE = {
