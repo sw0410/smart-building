@@ -39,7 +39,7 @@ python tools/run_access_web.py
 
 1. **배선**: 그림대로 꽂아요. → [A](docs/wiring/A-final.png) · [B](docs/wiring/B-final.png) · [C](docs/wiring/C-final.png)
 2. **파일 올리기**: Thonny로 각 보드 맨 위 폴더(`/`)에 올려요.
-   - A: `gateway/` 안의 `.py` 10개
+   - A: `gateway/` 안의 `.py` 10개 (`__init__.py`는 빼고)
    - B: `nodes/common/` 안의 4개 + `nodes/B/config.py`
    - C: `nodes/common/` 안의 4개 + `nodes/C/config.py`
 3. **웹 열기**: `python tools/run_access_web.py` → 나온 주소를 Chrome으로 열기 (`?mock=1` 없이)
