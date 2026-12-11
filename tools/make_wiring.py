@@ -13,7 +13,8 @@ for i, c in enumerate('abcde'):
     COLS[c] = BX + 70 + i * P
 for i, c in enumerate('fghij'):
     COLS[c] = BX + 70 + 5 * P + 40 + i * P
-RAIL = {'L+': BX + 14, 'L-': BX + 36, 'R-': COLS['j'] + 34, 'R+': COLS['j'] + 56}
+# 실제 빵판과 같게: 왼쪽은 바깥 −(파랑) · 안쪽 +(빨강), 오른쪽은 안쪽 − · 바깥 +
+RAIL = {'L-': BX + 14, 'L+': BX + 36, 'R-': COLS['j'] + 34, 'R+': COLS['j'] + 56}
 ROWS = 60
 SPLIT = 30          # 전원 레일이 30줄과 31줄 사이에서 끊긴다
 W, H = 1700, BY + ROWS * P + 120
@@ -48,9 +49,8 @@ def breadboard(svg, used_pins):
     # 레일
     for key, color in (('L+', '#dc2626'), ('L-', '#2563eb'), ('R-', '#2563eb'), ('R+', '#dc2626')):
         x = RAIL[key]
-        side = -1 if key in ('L+', 'R+') else 1
-        lx = x - 9 if key in ('L+', 'L-') and key == 'L+' else x
-        lx = x + (-9 if key in ("L+", "R-") else 9)
+        lx = x + (-9 if '-' in key else 9)
+        svg.add(f'<rect x="{x - 8}" y="{top}" width="16" height="{bottom - top}" rx="4" fill="{color}" opacity=".08"/>')
         mid = (Y(SPLIT) + Y(SPLIT + 1)) / 2
         svg.add(f'<line x1="{lx}" y1="{top}" x2="{lx}" y2="{mid - 7}" stroke="{color}" stroke-width="2" opacity=".7"/>')
         svg.add(f'<line x1="{lx}" y1="{mid + 7}" x2="{lx}" y2="{bottom}" stroke="{color}" stroke-width="2" opacity=".7"/>')
@@ -112,7 +112,7 @@ def resistor(svg, col, r1, r2):
     svg.add(f'<rect x="{x - 9}" y="{cy - 22}" width="18" height="44" rx="7" fill="#e8cfa0" stroke="#a37b45"/>')
     for i, c in enumerate(('#f97316', '#f97316', '#92400e')):
         svg.add(f'<rect x="{x - 9}" y="{cy - 14 + i * 9}" width="18" height="4" fill="{c}"/>')
-    svg.text(x - 16, cy + 4, '330Ω', 12, '#92400e', 'end', 700)
+    svg.text(x - 16, cy + 4, '220~330Ω', 12, '#92400e', 'end', 700)
 
 def led(svg, col, r_plus, r_minus):
     x, y1, y2 = X(col), Y(r_plus), Y(r_minus)
@@ -260,7 +260,7 @@ def board_B(file):
     gap_note(s, 41, 44, '빈 줄 4')
     table = [
         (COLOR['btn'], '버튼', 'GP14 (19)', '27·29줄'),
-        (COLOR['led'], 'LED + 330Ω', 'GP15 (20)', '34~40줄'),
+        (COLOR['led'], 'LED + 220~330Ω', 'GP15 (20)', '34~40줄'),
         (COLOR['pot'], '가변저항 가운데', 'GP26 (31)', '47줄'),
         (COLOR['pwr'], '가변저항 한쪽 끝', '+ 레일 (3V3)', '45줄'),
         (COLOR['gnd'], '가변저항 다른 끝', 'AGND (33)', '49줄'),
@@ -300,7 +300,7 @@ def board_C(file):
     gap_note(s, 30, 33, '빈 줄 4')
     table = [
         (COLOR['btn'], '버튼', 'GP14 (19)', '27·29줄'),
-        (COLOR['led'], 'LED + 330Ω', 'GP15 (20)', '34~40줄'),
+        (COLOR['led'], 'LED + 220~330Ω', 'GP15 (20)', '34~40줄'),
         (COLOR['gnd'], 'GND', 'GND (18) · GND (38)', '양쪽 − 레일'),
         (COLOR['uart_tx'], 'C GP0 (1)', '→ A GP5 (7)', 'C → A'),
         (COLOR['uart_rx'], 'C GP1 (2)', '← A GP4 (6)', 'A → C'),
