@@ -187,10 +187,10 @@ test('node messages cannot keep access alive; UID and masked PIN status remain r
   h.advance(100); assert.equal(h.control.canOperate(), false); assert.equal(h.get('rng').disabled, true);
   h.emit(report()); h.emit(report({ reason: 'unconfigured', uid: '11223344' }));
   assert.equal(h.get('accessUid').value, '11223344'); assert.equal(h.get('copyUid').disabled, false);
-  assert.match(h.get('accessHint').textContent, /ACCESS_ALLOWED_UIDS/);
+  assert.match(h.get('accessHint').textContent, /등록된 카드가 없어요/);
   h.emit(report({ reason: 'status', pin_length: 4, attempts_left: 2 }));
-  assert.equal(h.get('pinProgress').textContent, '입력 4자리 ●●●●');
-  assert.match(h.get('pinAttempts').textContent, /2회/);
+  assert.equal(h.get('pinProgress').textContent, '입력 4자리');
+  assert.match(h.get('pinAttempts').textContent, /2번/);
   h.emit(report({ reason: 'pin_locked_out', pin_retry_ms: 30000, attempts_left: 0 }));
   assert.match(h.get('pinAttempts').textContent, /30초/);
   assert.equal(h.control.canOperate(), false);

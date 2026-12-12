@@ -14,8 +14,8 @@ const LINES = {
   waiting: '문 좀 열어 줄래? 🥺',
   idleOpen: '나를 트리까지 데려가 줘! 🎄',
   opened: '와, 문이 열렸다! 고마워! 🎉',
-  locked: '앗, 문이 잠겼어. 카드를 다시 찍어 줘!',
-  rejected: '음… 그 카드는 아니야 🙅',
+  locked: '앗, 문이 잠겼어. 비밀번호를 눌러 줘!',
+  rejected: '음… 그건 아니야 🙅',
   needOpen: '먼저 정원 문을 열어야 해!',
   treeFull: '트리가 반짝반짝! 너무 예쁘다 ✨',
   treeOff: '어, 트리 불이 꺼졌어…',
@@ -167,17 +167,21 @@ export function createStageMode({ link, audio, control }) {
       const now = msg.status === 'unlocked';
       if (allowed !== null && now !== allowed) {
         if (now) {
-          toast('door', { icon: '🔓', title: '정원 문이 열렸어요!', sub: '등록된 열쇠고리 확인', route: 'A 보드 RFID → 웹', tone: 'good' });
+          toast('door', { icon: '🔓', title: '정원 문이 열렸어요!', sub: msg.method === 'pin' ? '비밀번호 확인' : '등록된 카드 확인', route: msg.method === 'pin' ? 'A 보드 키패드 → 웹' : 'A 보드 RFID → 웹', tone: 'good' });
           burst('confetti', 50, 38);
           allowed = now; say(LINES.opened);
         } else {
-          toast('door', { icon: '🔒', title: '정원 문이 잠겼어요', sub: '같은 카드를 다시 찍으면 열려요', route: 'A 보드 → 웹', tone: 'warn' });
+          toast('door', { icon: '🔒', title: '정원 문이 잠겼어요', sub: '비밀번호 → * 로 다시 열 수 있어요', route: 'A 보드 → 웹', tone: 'warn' });
           allowed = now; say(LINES.locked);
         }
       }
-      const rejectKey = msg.reason === 'unregistered' ? 'x' + (msg.uid || '') : '';
+      const rejectKey = msg.reason === 'unregistered' ? 'x' + (msg.uid || '')
+        : msg.reason === 'pin_invalid' ? 'p' + msg.attempts_left
+        : msg.reason === 'pin_locked_out' ? 'L' : '';
       if (rejectKey && rejectKey !== lastReject) {
-        toast('reject', { icon: '🙅', title: '등록되지 않은 카드예요', sub: msg.uid ? 'UID ' + msg.uid : '', route: 'A 보드 RFID → 웹', tone: 'warn' });
+        if (msg.reason === 'unregistered') toast('reject', { icon: '🙅', title: '등록되지 않은 카드예요', sub: msg.uid ? 'UID ' + msg.uid : '', route: 'A 보드 RFID → 웹', tone: 'warn' });
+        else if (msg.reason === 'pin_invalid') toast('reject', { icon: '🙅', title: '비밀번호가 틀렸어요', sub: '남은 기회 ' + msg.attempts_left + '번', route: 'A 보드 키패드 → 웹', tone: 'warn' });
+        else toast('reject', { icon: '⏳', title: '30초 동안 입력이 막혔어요', sub: '3번 틀렸어요', route: 'A 보드 키패드 → 웹', tone: 'warn' });
         say(LINES.rejected);
       }
       lastReject = rejectKey;

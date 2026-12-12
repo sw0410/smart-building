@@ -83,7 +83,7 @@ export function startControl({ link, view, audio }) {
       $('rng').value = v; $('rngVal').textContent = v;
     }
     if (!access.allowed()) {
-      $('ctlNote').textContent = 'A의 등록 열쇠고리로 정원 문을 열어 주세요. 연결과 UID 확인은 잠긴 상태에서도 가능합니다.';
+      $('ctlNote').textContent = 'A의 키패드로 비밀번호를 눌러 정원 문을 열어 주세요. 층 이동은 잠긴 상태에서도 됩니다.';
     } else if (sc !== 'zone') {
       const names = targetsOf(sc).map(id => byId(id).name).join(', ');
       $('ctlNote').textContent = `대상: ${sc === 'floor' ? where + ' 전체' : '정원 전체'} (${names}) · 실물 구역에만 명령이 나가고, 확인 불가 구역은 건너뜁니다.`;
@@ -102,43 +102,57 @@ export function startControl({ link, view, audio }) {
   function renderAccess() {
     const state = access.snapshot();
     const simulation = link.kind === 'mock' ? '모의 인증 · 실제 보드 아님'
-      : link.kind === 'rehearsal' ? '리허설 인증 · 실물 리더 아님' : 'A 보드 · RFID';
+      : link.kind === 'rehearsal' ? '리허설 인증 · 실물 리더 아님' : 'A 보드 · 키패드';
     $('accessMode').textContent = simulation;
     $('accessStatus').textContent = state.allowed ? '전체 조작 허용' : '전체 조작 잠김';
     $('accessStatus').className = 'tag ' + (state.allowed ? 'ok' : 'unknown');
     $('accessPanel').classList.toggle('authorized', state.allowed);
     $('accessRemaining').textContent = state.allowed
       ? (state.remaining_ms === 0
-        ? '자동 재잠금 없음 · RFID 인증 · 다시 잠금 버튼으로 잠글 수 있습니다.'
-        : `남은 시간 ${Math.ceil(state.remaining_ms / 1000)}초 · ${state.method === 'pin' ? '키패드' : 'RFID'} 인증 · 다시 잠금으로 잠글 수 있습니다.`) : '';
+        ? `${state.method === 'pin' ? '비밀번호' : '카드'} 인증 · 자동 재잠금 없음 · 키패드 # 또는 다시 잠금 버튼으로 잠가요.`
+        : `남은 시간 ${Math.ceil(state.remaining_ms / 1000)}초 · ${state.method === 'pin' ? '비밀번호' : '카드'} 인증`) : '';
     const hints = {
-      unconfigured: '아직 등록된 UID가 없습니다. 아래 UID를 A의 config.py ACCESS_ALLOWED_UIDS에 등록한 뒤 A를 재부팅하세요.',
-      unregistered: '등록되지 않은 태그입니다. A에 등록된 열쇠고리를 사용해 주세요.',
-      reader_error: 'A의 RFID 리더를 확인할 수 없습니다. RC522 연결과 설정을 확인해 주세요.',
-      expired: '허용 시간이 끝났습니다. 등록 열쇠고리로 다시 인증해 주세요.',
-      pin_granted: '키패드 인증 완료. 트리·울타리 조명과 음악을 조작할 수 있습니다.',
-      pin_invalid: 'PIN이 일치하지 않습니다. 실물 키패드에서 다시 입력하고 *를 누르세요.',
-      pin_locked_out: 'PIN 실패가 3회 누적되었습니다. 잠시 기다리거나 등록된 RFID 열쇠고리를 사용해 주세요.',
-      pin_cleared: '키패드 입력을 지웠습니다. 숫자 입력 후 *로 확인하세요.',
-      pin_unconfigured: 'A의 PIN 설정이 필요합니다. 키패드 배선 순서 보정과 PIN 설정을 확인하세요.',
-      keypad_error: '키패드를 확인할 수 없습니다. A의 키패드 연결과 설정을 확인하세요.',
+      unconfigured: '등록된 카드가 없어요. 키패드로 비밀번호 → * 를 눌러 열어 주세요.',
+      unregistered: '등록되지 않은 카드예요. 키패드로 비밀번호 → * 를 눌러 열어 주세요.',
+      reader_error: '카드 리더를 확인할 수 없어요. 키패드 비밀번호로 열 수 있어요.',
+      expired: '허용 시간이 끝났어요. 비밀번호를 다시 눌러 주세요.',
+      pin_granted: '비밀번호 확인! 모든 구역을 조작할 수 있어요. # 를 누르면 다시 잠겨요.',
+      pin_invalid: '비밀번호가 틀렸어요. 다시 눌러 주세요.',
+      pin_locked_out: '3번 틀려서 30초 동안 입력이 막혔어요. 잠시 뒤 다시 눌러 주세요.',
+      pin_cleared: '입력을 지웠어요. 비밀번호 → * 로 열어요.',
+      pin_unconfigured: '키패드 키 위치 학습이 필요해요. 키패드로_바꾸기.bat 을 실행해 주세요.',
+      keypad_error: '키패드를 확인할 수 없어요. A의 키패드 선을 확인해 주세요.',
     };
-    $('accessHint').textContent = !state.connected ? 'A 보드를 연결한 뒤 등록 열쇠고리로 인증해 주세요.'
-      : state.clientReason === 'timeout' ? '3초 동안 A의 인증 상태를 받지 못해 잠갔습니다. 연결을 확인하고 다시 인증해 주세요.'
+    $('accessHint').textContent = !state.connected ? 'A 보드를 연결한 뒤 키패드로 비밀번호를 눌러 주세요.'
+      : state.clientReason === 'timeout' ? '3초 동안 A의 소식이 없어 잠갔어요. 연결을 확인하고 비밀번호를 다시 눌러 주세요.'
       : state.clientReason === 'expired' ? hints.expired
       : state.waitingForLock ? (hints[state.reason] || 'A의 잠금 확인을 기다리는 중입니다. 이전 연결의 권한은 사용하지 않습니다.')
-      : hints[state.reason] || (state.allowed ? '트리·울타리 조명과 음악을 조작할 수 있습니다. 자동으로 다시 잠그지 않습니다.' : 'A의 등록 열쇠고리로 정원 문을 엽니다. 키패드는 사용하지 않습니다.');
-    $('readerStatus').textContent = state.reader === 'ready' ? 'RFID: 준비됨' : 'RFID: 확인 필요 · 키패드는 별도로 사용할 수 있습니다.';
+      : hints[state.reason] || (state.allowed ? '모든 구역을 조작할 수 있어요. # 를 누르면 다시 잠겨요.' : '키패드로 비밀번호를 누르고 * 를 눌러 주세요.');
+    $('readerStatus').textContent = state.reader === 'ready' ? '카드 리더: 준비됨' : '카드 리더: 확인 필요 · 키패드로 열 수 있어요.';
     $('keypadStatus').textContent = state.keypad === 'ready' && state.pin_configured
       ? '키패드: 준비됨 · 1234 → * 열기 / # 지우기·다시 잠금'
-      : '키패드: 사용 안 함 · 문은 등록 카드로만 열립니다.';
+      : '키패드: 키 위치 학습 필요';
     const pinLine = $('pinProgress').parentElement;
     const pinOn = state.keypad === 'ready' && state.pin_configured;
     if (pinLine) pinLine.hidden = !pinOn;
-    $('pinProgress').textContent = `입력 ${state.pin_length}자리 ${'●'.repeat(state.pin_length)}`;
+    $('pinProgress').textContent = `입력 ${state.pin_length}자리`;
+    const dots = $('pinDots');
+    if (dots && dots.children && 'innerHTML' in dots) {
+      const total = Math.max(4, state.pin_length);
+      if (dots.children.length !== total) dots.innerHTML = '<i></i>'.repeat(total);
+      [...dots.children].forEach((d, i) => d.classList.toggle('on', i < state.pin_length));
+    }
+    const pad = $('pinPad');
+    const canShake = pad && pad.dataset && typeof pad.classList?.remove === 'function';
+    if (canShake && (state.reason === 'pin_invalid' || state.reason === 'pin_locked_out') && pad.dataset.bad !== String(state.attempts_left) + state.reason) {
+      pad.dataset.bad = String(state.attempts_left) + state.reason;
+      pad.classList.remove('bad'); void pad.offsetWidth; pad.classList.add('bad');
+    } else if (canShake && state.reason !== 'pin_invalid' && state.reason !== 'pin_locked_out') {
+      pad.dataset.bad = '';
+    }
     $('pinAttempts').textContent = state.pin_retry_ms > 0
-      ? `PIN 재시도 ${Math.ceil(state.pin_retry_ms / 1000)}초 후 · RFID는 계속 사용 가능`
-      : `PIN 남은 시도 ${state.attempts_left}회`;
+      ? `${Math.ceil(state.pin_retry_ms / 1000)}초 후 다시 입력할 수 있어요`
+      : `남은 기회 ${state.attempts_left}번`;
     $('accessUid').value = state.uid;
     $('copyUid').disabled = !state.uid;
     $('lockAccess').disabled = !state.connected;

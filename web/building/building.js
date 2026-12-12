@@ -47,7 +47,7 @@ export function createBuildingMode({ container, control, garden, audio, stage })
         </div>
       </div>`).join('')}
     </div>
-    <div class="bc-lock">🔒 카드를 찍어 출입 인증</div>
+    <div class="bc-lock">🔒 키패드로 비밀번호 입력</div>
     <div class="bh-card">
       <span class="bc-ico"></span><span class="bc-where"></span><b class="bc-name"></b>
       <span class="bc-stat">💡 <b class="bc-lv"></b></span>
