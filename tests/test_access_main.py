@@ -49,7 +49,7 @@ class MainAccessTests(unittest.TestCase):
             def __init__(self, config, diff):
                 pass
             def poll(self, t):
-                key = {100:'1',200:'2',300:'3',400:'4',500:'#'}.get(t)
+                key = {100:'1',200:'2',300:'3',400:'4',500:getattr(cfg, 'ACCESS_PIN_ENTER', '#')}.get(t)
                 return {'keypad':'ready','key':key,'cancel':False}
             def close(self):
                 closed.append('keypad')

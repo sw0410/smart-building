@@ -117,9 +117,9 @@ export function startControl({ link, view, audio }) {
       reader_error: 'A의 RFID 리더를 확인할 수 없습니다. RC522 연결과 설정을 확인해 주세요.',
       expired: '허용 시간이 끝났습니다. 등록 열쇠고리로 다시 인증해 주세요.',
       pin_granted: '키패드 인증 완료. 트리·울타리 조명과 음악을 조작할 수 있습니다.',
-      pin_invalid: 'PIN이 일치하지 않습니다. 실물 키패드에서 다시 입력하고 #을 누르세요.',
+      pin_invalid: 'PIN이 일치하지 않습니다. 실물 키패드에서 다시 입력하고 *를 누르세요.',
       pin_locked_out: 'PIN 실패가 3회 누적되었습니다. 잠시 기다리거나 등록된 RFID 열쇠고리를 사용해 주세요.',
-      pin_cleared: '키패드 입력을 지웠습니다. 숫자 입력 후 #으로 확인하세요.',
+      pin_cleared: '키패드 입력을 지웠습니다. 숫자 입력 후 *로 확인하세요.',
       pin_unconfigured: 'A의 PIN 설정이 필요합니다. 키패드 배선 순서 보정과 PIN 설정을 확인하세요.',
       keypad_error: '키패드를 확인할 수 없습니다. A의 키패드 연결과 설정을 확인하세요.',
     };
@@ -130,7 +130,7 @@ export function startControl({ link, view, audio }) {
       : hints[state.reason] || (state.allowed ? '트리·울타리 조명과 음악을 조작할 수 있습니다. 자동으로 다시 잠그지 않습니다.' : 'A의 등록 열쇠고리로 정원 문을 엽니다. 키패드는 사용하지 않습니다.');
     $('readerStatus').textContent = state.reader === 'ready' ? 'RFID: 준비됨' : 'RFID: 확인 필요 · 키패드는 별도로 사용할 수 있습니다.';
     $('keypadStatus').textContent = state.keypad === 'ready' && state.pin_configured
-      ? '키패드: 준비됨 · 숫자 입력 → # 확인 / * 지우기·다시 잠금'
+      ? '키패드: 준비됨 · 1234 → * 열기 / # 지우기·다시 잠금'
       : '키패드: 사용 안 함 · 문은 등록 카드로만 열립니다.';
     const pinLine = $('pinProgress').parentElement;
     const pinOn = state.keypad === 'ready' && state.pin_configured;

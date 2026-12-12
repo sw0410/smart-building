@@ -33,6 +33,9 @@ ACCESS_TEST_OPEN = False
 ACCESS_REPORT_MS = 1000
 # Public classroom demonstration PIN; change it before a real installation.
 ACCESS_PIN = "1234"
+# 1234 다음 * 로 열기, # 로 입력 지우기 / 다시 잠금
+ACCESS_PIN_ENTER = "*"
+ACCESS_PIN_CLEAR = "#"
 ACCESS_PIN_RETRY_MS = 30000
 ACCESS_PIN_ATTEMPTS = 3
 

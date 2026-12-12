@@ -25,6 +25,6 @@ echo  [2/3] 키 위치 학습: 화면에 나오는 키를 키패드에서 하나
 %PY% -m mpremote connect %PORT% reset
 echo.
 echo  [3/3] 웹을 켭니다. 이 창은 끝날 때까지 켜 두세요.
-echo  Chrome에서 A 보드 연결 - %PORT% 를 고른 뒤, 키패드로 1234 # 를 누르면 열려요. * 는 다시 잠금.
+echo  Chrome에서 A 보드 연결 - %PORT% 를 고른 뒤, 키패드로 1234 * 를 누르면 열려요. # 는 다시 잠금.
 %PY% tools\run_access_web.py
 pause

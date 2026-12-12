@@ -19,8 +19,11 @@ def clock_ms():
 class AccessController:
     def __init__(self, send_host, allowed_uids=(), timeout_ms=300000,
                  report_ms=1000, diff=elapsed, now_ms=None, pin='1234',
-                 pin_retry_ms=30000, pin_attempts=3):
+                 pin_retry_ms=30000, pin_attempts=3, enter_key='#', clear_key='*'):
         self.send_host = send_host
+        # 확인 키와 지우기/다시 잠금 키 (서로 달라야 하고 숫자가 아니어야 함)
+        ok = enter_key in ('#', '*') and clear_key in ('#', '*') and enter_key != clear_key
+        self.enter_key, self.clear_key = (enter_key, clear_key) if ok else ('#', '*')
         self.diff = diff
         self.clock = now_ms or clock_ms
         # 0 means the grant never expires. Any other non-positive or oversized value
@@ -217,8 +220,8 @@ class AccessController:
             self._clear_pin()
             self._emit(now, 'pin_unconfigured' if self.keypad == 'unconfigured' else 'keypad_error')
             return False
-        # Local * can always lock, including while PIN submissions are blocked.
-        if key == '*':
+        # The local clear key can always lock, including while PIN submissions are blocked.
+        if key == self.clear_key:
             if self.status == 'unlocked':
                 self._lock('locked', now, force=True)
             else:
@@ -232,7 +235,7 @@ class AccessController:
             self._clear_pin()
             self._emit(now, 'pin_unconfigured')
             return False
-        if key != '#':
+        if key != self.enter_key:
             if len(self._pin_buffer) < 8:
                 self._pin_buffer += key
             else:

@@ -15,7 +15,7 @@ export function makeReaderPanel(container, tap, mode = 'mock', pressKey = () => 
     ${MOCK_KEYPAD_ENABLED ? `<div class="mock-keypad" aria-label="모의 A 키패드">
       ${'123456789*0#'.split('').map(key => `<button class="pin-key" data-key="${key}">${key}</button>`).join('')}
     </div>
-    <p style="font-size:12px;color:#ccc">모의 PIN <b>1234</b> → # 확인<br>* 지우기 / 허용 중이면 다시 잠금<br>실패 3회: PIN만 30초 제한<br>시연용이며 실제 보안용이 아닙니다.</p>`
+    <p style="font-size:12px;color:#ccc">모의 PIN <b>1234</b> → Enter(#) 확인<br>Backspace(*) 지우기 / 허용 중이면 다시 잠금<br>실패 3회: PIN만 30초 제한<br>시연용이며 실제 보안용이 아닙니다.</p>`
       : '<p style="font-size:12px;color:#ccc">키패드는 꺼져 있습니다. 등록 카드만 문을 엽니다.<br>같은 카드를 다시 찍으면 잠급니다.</p>'}`;
   container.appendChild(el);
   el.querySelectorAll('.tap').forEach(button =>

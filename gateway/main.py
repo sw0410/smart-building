@@ -39,7 +39,9 @@ def run():
         timeout_ms=config.ACCESS_TIMEOUT_MS, report_ms=config.ACCESS_REPORT_MS,
         diff=time.ticks_diff, now_ms=time.ticks_ms, pin=config.ACCESS_PIN,
         pin_retry_ms=config.ACCESS_PIN_RETRY_MS,
-        pin_attempts=config.ACCESS_PIN_ATTEMPTS)
+        pin_attempts=config.ACCESS_PIN_ATTEMPTS,
+        enter_key=getattr(config, "ACCESS_PIN_ENTER", "#"),
+        clear_key=getattr(config, "ACCESS_PIN_CLEAR", "*"))
     reader = AccessReader(config, diff=time.ticks_diff)
     keypad = KeypadReader(config, diff=time.ticks_diff) if getattr(config, "KEYPAD_ENABLED", True) else None
     router = Router(send_node, usb.send, config.NODE_MODE, config.OFFLINE_MS,
