@@ -88,7 +88,7 @@ class MainAccessTests(unittest.TestCase):
         cfg.NODE_MODE = 'MOCK'
         cfg.ACCESS_ALLOWED_UIDS = ('00ABCDEF',)
         cfg.MOCK_STATE_MS = 100
-        self.assertFalse(cfg.KEYPAD_ENABLED)
+        cfg.KEYPAD_ENABLED = False  # 키패드를 끈 경우의 동작을 시험 (기본값은 키패드 사용)
         self.assertEqual(cfg.ACCESS_TIMEOUT_MS, 0)
 
         class USB:
