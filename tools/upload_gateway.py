@@ -21,12 +21,19 @@ def main():
     parser.add_argument("--port", required=True, help="actual A serial port; no auto-selection")
     parser.add_argument("--mode", choices=("MOCK", "UART"), default="UART")
     parser.add_argument("--dry-run", action="store_true", help="show plan without opening a device")
+    parser.add_argument("--test-open", action="store_true",
+                        help="upload with ACCESS_TEST_OPEN = True (no card needed, test only)")
     args = parser.parse_args()
     config = (ROOT/"gateway/config.py").read_text(encoding="utf-8")
     pattern = r'^NODE_MODE\s*=\s*"(?:MOCK|UART)"\s*$'
     config, count = re.subn(pattern, 'NODE_MODE = "%s"' % args.mode, config, flags=re.M)
     if count != 1:
         parser.error('gateway/config.py must contain one NODE_MODE assignment')
+    if args.test_open:
+        config, count = re.subn(r'^ACCESS_TEST_OPEN\s*=.*$', 'ACCESS_TEST_OPEN = True', config, flags=re.M)
+        if count != 1:
+            parser.error('gateway/config.py must contain one ACCESS_TEST_OPEN assignment')
+        print("TEST OPEN: A stays unlocked without a card. Upload again without --test-open before the card demo.")
     missing = [name for name in FILES if not (ROOT/"gateway"/name).is_file()]
     if missing:
         parser.error('Missing firmware files: ' + ', '.join(missing))
