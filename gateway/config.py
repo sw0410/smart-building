@@ -52,7 +52,7 @@ RFID_HEALTH_MS = 1000
 
 # False leaves the keypad wired and the scanner code in place, but A does not
 # read it. RFID is the only way to open or lock the gate. Set True to scan again.
-KEYPAD_ENABLED = False
+KEYPAD_ENABLED = True
 # Seven-wire keypad layout must be calibrated before PIN can be entered.
 # These pins do not overlap either UART or RC522 SPI1.
 KEYPAD_PINS = (2, 3, 6, 7, 8, 14, 15)
