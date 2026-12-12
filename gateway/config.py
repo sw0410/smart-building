@@ -28,6 +28,8 @@ ACCESS_ALLOWED_UIDS = ()
 # 0 = stay unlocked until the card is tapped again or the web relock button.
 # A positive value (max 300000) is the old auto-relock timer.
 ACCESS_TIMEOUT_MS = 0
+# 테스트용 임시 열림: True면 카드 없이 늘 열린 상태. 카드 시연 전에는 False로 되돌린다.
+ACCESS_TEST_OPEN = False
 ACCESS_REPORT_MS = 1000
 # Public classroom demonstration PIN; change it before a real installation.
 ACCESS_PIN = "1234"

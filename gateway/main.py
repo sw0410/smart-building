@@ -47,6 +47,7 @@ def run():
     access.tick(time.ticks_ms())
     usb.flush(config.MAX_LINE_BYTES)  # Start the boot-locked report before later updates.
     last_button = time.ticks_ms()
+    test_open = getattr(config, "ACCESS_TEST_OPEN", False)
     try:
         while True:
             observation = reader.poll(time.ticks_ms())
@@ -67,6 +68,9 @@ def run():
             access.tick(time.ticks_ms())
             for message in usb.read_messages(config.RX_BYTES_PER_TICK):
                 router.route_command(message, time.ticks_ms())
+            if test_open and access.status != 'unlocked':
+                # 테스트용: 웹의 잠금 확인에는 먼저 응답한 뒤 다시 연다. 발표 전 False로.
+                access._grant('rfid', time.ticks_ms())
             now = time.ticks_ms()
             if mock is not None:
                 interval = config.MOCK_BUTTON_INTERVAL_MS
