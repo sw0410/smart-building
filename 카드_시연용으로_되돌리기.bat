@@ -8,7 +8,7 @@ echo  Thonny와 웹의 A 연결은 꺼 주세요.
 echo.
 set PORT=COM6
 set /p PORT=A 보드 포트 (그냥 Enter = COM6): 
-where py >nul 2>nul && (set PY=py -3) || (set PY=python)
+where python >nul 2>nul && (set PY=python) || (set PY=py -3)
 %PY% -m pip install -q mpremote
 %PY% tools\upload_gateway.py --port %PORT%
 pause

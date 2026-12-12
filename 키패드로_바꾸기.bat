@@ -8,7 +8,7 @@ echo  키패드 선 7개는 docs\wiring\A-keypad.png 그림대로 꽂혀 있어�
 echo.
 set PORT=COM6
 set /p PORT=A 보드 포트 (그냥 Enter = COM6): 
-where py >nul 2>nul && (set PY=py -3) || (set PY=python)
+where python >nul 2>nul && (set PY=python) || (set PY=py -3)
 %PY% -m pip install -q mpremote
 echo.
 echo  [1/3] A에 코드 올리는 중...
